@@ -43,6 +43,9 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
 
 ## Lịch sử phiên bản
 
+### v2.7.1
+- Sửa lỗi test `cleanWorkers`: danh bạ thợ giờ bỏ mục có tên không phải chuỗi (ví dụ `{'n': 5}`); nghề và SĐT vẫn nhận số.
+
 ### v2.7
 - **Hệ số/đơn giá và danh bạ thợ chuyển từ SharedPreferences sang file** `config.json`, `workers.json` trong thư mục `data/`
   (ghi an toàn, có bản `.bak`). Lần mở đầu tiên app tự chuyển dữ liệu cũ sang file rồi xoá khóa cũ.

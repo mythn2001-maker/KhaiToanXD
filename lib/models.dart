@@ -19,7 +19,10 @@ List<Map<String, String>> cleanWorkers(Object? raw) {
   for (final e in raw) {
     if (e is! Map) continue;
     String s(Object? v) => v is String ? v.trim() : (v is num ? '$v' : '');
-    final n = s(e['n']);
+    // Tên bắt buộc phải là chuỗi; nghề/SĐT cho phép số (SĐT hay bị lưu dạng số)
+    final rawName = e['n'];
+    if (rawName is! String) continue;
+    final n = rawName.trim();
     if (n.isEmpty) continue;
     out.add({'n': n, 'j': s(e['j']), 't': s(e['t'])});
   }
