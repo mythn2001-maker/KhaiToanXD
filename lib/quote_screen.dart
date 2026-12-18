@@ -1,0 +1,384 @@
+import 'package:flutter/material.dart';
+import 'settings_store.dart';
+import 'config.dart';
+import 'models.dart';
+import 'ui.dart';
+import 'item_dialog.dart';
+import 'quick_dialog.dart';
+import 'preview_screen.dart';
+
+class QuoteScreen extends StatefulWidget {
+  final Project project;
+  final bool design; // true: báo giá thiết kế, false: báo giá thi công
+  final Company company;
+  final VoidCallback onSave;
+  const QuoteScreen({
+    super.key,
+    required this.project,
+    required this.design,
+    required this.company,
+    required this.onSave,
+  });
+  @override
+  State<QuoteScreen> createState() => _QuoteState();
+}
+
+class _QuoteState extends State<QuoteScreen> {
+  Project get pr => widget.project;
+  List<Item> get items => widget.design ? pr.designItems : pr.items;
+  bool get design => widget.design;
+  late final priceCtl =
+      TextEditingController(text: group(design ? pr.designPrice : pr.buildPrice));
+
+  QuoteOpt get opt => design ? pr.dopt : pr.bopt;
+  String _discText() =>
+      opt.disc == 0 ? '' : (opt.byPct ? fmt(opt.disc) : group(opt.disc));
+  late final discCtl = TextEditingController(text: _discText());
+  late final vatCtl =
+      TextEditingController(text: opt.vat == 0 ? '' : fmt(opt.vat));
+
+  // Đọc lại ô chiết khấu và VAT rồi tính lại
+  void _opt() {
+    opt.disc = opt.byPct ? p(discCtl.text) : pm(discCtl.text);
+    opt.vat = p(vatCtl.text);
+    _changed();
+  }
+
+  void _discMode(bool byPct) {
+    opt.byPct = byPct;
+    opt.disc = 0;
+    discCtl.text = '';
+    _changed();
+  }
+
+  void _changed() {
+    if (design) {
+      pr.designPrice = pm(priceCtl.text);
+    } else {
+      pr.buildPrice = pm(priceCtl.text);
+    }
+    pr.updated = DateTime.now().millisecondsSinceEpoch;
+    widget.onSave();
+    if (mounted) setState(() {});
+  }
+
+  void _pick(String pack, String level) {
+    pr.pack = pack;
+    pr.level = level;
+    pr.packs = Map.of(cfg.packs);
+    if (pack == 'Trọn gói') {
+      pr.packs[pack] = cfg.packs[pack]! + cfg.levels[level]!;
+    }
+    priceCtl.text = group(pr.packs[pack]!);
+    _changed();
+  }
+
+  void _type(String t) {
+    pr.dtype = t;
+    priceCtl.text = group(typePrice(t));
+    _changed();
+  }
+
+  Future<void> _editType(String t) async {
+    final price = TextEditingController(text: group(typePrice(t)));
+    final body = TextEditingController(text: cfg.text['$t - nội dung']);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Sửa $t'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            field(price, 'Đơn giá (đ/m²)', money: true),
+            const SizedBox(height: 10),
+            TextField(
+                controller: body,
+                minLines: 3,
+                maxLines: 8,
+                decoration: const InputDecoration(
+                    labelText: 'Nội dung công việc (mỗi dòng một mục)')),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    cfg.text['$t - đơn giá'] = '${pm(price.text).round()}';
+    cfg.text['$t - nội dung'] = body.text.trim();
+    try {
+      await saveConfigNow();
+    } catch (_) {}
+    if (!mounted) return;
+    if (pr.dtype == t) {
+      _type(t);
+    } else {
+      setState(() {});
+    }
+  }
+
+  Future<void> _preview() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) => PreviewScreen(
+                project: pr,
+                company: widget.company,
+                design: design,
+                onSave: widget.onSave)));
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final totals = design ? pr.designTotals : pr.buildTotals;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+            '${design ? "Báo giá thiết kế" : "Báo giá thi công"} · ${pr.title}',
+            overflow: TextOverflow.ellipsis),
+      ),
+      bottomNavigationBar: Material(
+        color: Colors.white,
+        elevation: 8,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Row(children: [
+            Expanded(
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('Tổng cộng', style: TextStyle(fontSize: 12)),
+                    Text(money(totals.total),
+                        style: const TextStyle(
+                            fontSize: 19,
+                            color: brand,
+                            fontWeight: FontWeight.w800)),
+                  ]),
+            ),
+            FilledButton.icon(
+                icon: const Icon(Icons.picture_as_pdf),
+                label: const Text('Xuất báo giá'),
+                onPressed: _preview),
+          ]),
+        ),
+      ),
+      body: ListView(padding: const EdgeInsets.all(14), children: [
+        panel([
+        sectionTitle(context, 'Diện tích',
+            action: Row(mainAxisSize: MainAxisSize.min, children: [
+              TextButton.icon(
+                  icon: const Icon(Icons.auto_awesome),
+                  label: const Text('Tạo nhanh'),
+                  onPressed: () async {
+                    final r = await showQuickDialog(context);
+                    if (r != null && r.isNotEmpty) {
+                      items.addAll(r);
+                      _changed();
+                    }
+                  }),
+              TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Thêm'),
+                  onPressed: () async {
+                    final r = await showItemDialog(context);
+                    if (r != null) {
+                      items.add(r);
+                      _changed();
+                    }
+                  }),
+            ])),
+        if (items.isEmpty)
+          const Padding(
+              padding: EdgeInsets.all(8),
+              child: Text('Chưa có hạng mục. Bấm "Thêm" để nhập.')),
+        for (var i = 0; i < items.length; i++)
+          Dismissible(
+            key: ObjectKey(items[i]),
+            background: Container(color: Colors.red.shade200),
+            onDismissed: (_) {
+              removeWithUndo(context, items, i, _changed);
+            },
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(items[i].name),
+              subtitle:
+                  Text('${items[i].dims} × hệ số ${fmt(items[i].k)}'),
+              trailing: Text('${items[i].area.toStringAsFixed(2)} m²',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              onTap: () async {
+                final r = await showItemDialog(context, items[i]);
+                if (r != null) {
+                  items[i] = r;
+                  _changed();
+                }
+              },
+            ),
+          ),
+        ]),
+        if (design)
+          panel([
+            sectionTitle(context, 'Loại thiết kế'),
+            for (final t in designTypes)
+              RadioRow(
+                  title: '$t · ${money(typePrice(t))}/m²',
+                  body: cfg.text['$t - nội dung'] ?? '',
+                  selected: pr.dtype == t,
+                  onTap: () => _type(t),
+                  onEdit: () => _editType(t)),
+          ]),
+        if (!design)
+          panel([
+          sectionTitle(context, 'Gói thi công'),
+          Wrap(spacing: 6, children: [
+            for (final k in cfg.packs.keys)
+              ChoiceChip(
+                  label: Text(k),
+                  selected: pr.pack == k,
+                  onSelected: (_) => _pick(k, pr.level)),
+          ]),
+          if (pr.pack == 'Trọn gói')
+            Wrap(spacing: 6, children: [
+              for (final k in cfg.levels.keys)
+                ChoiceChip(
+                    label: Text(k),
+                    selected: pr.level == k,
+                    onSelected: (_) => _pick(pr.pack, k)),
+            ]),
+        ]),
+        panel([
+        sectionTitle(context,
+            design ? 'Đơn giá thiết kế (đ/m²)' : 'Đơn giá thi công (đ/m²)'),
+        field(priceCtl, 'Đơn giá', money: true, onChanged: (_) => _changed()),
+        ]),
+        if (!design)
+          panel([
+          sectionTitle(context, 'Phụ phí'),
+          Wrap(spacing: 6, children: [
+            for (final e in {...cfg.sur, ...pr.sur}.entries)
+              FilterChip(
+                  label: Text('${e.key} +${fmt(e.value)}%'),
+                  selected: pr.sur.containsKey(e.key),
+                  onSelected: (on) {
+                    on ? pr.sur[e.key] = e.value : pr.sur.remove(e.key);
+                    _changed();
+                  }),
+          ]),
+          sectionTitle(context, 'Chi phí phát sinh',
+              action: TextButton.icon(
+                  icon: const Icon(Icons.add),
+                  label: const Text('Thêm'),
+                  onPressed: () async {
+                    final r = await askNameAmount(context,
+                        'Thêm khoản phát sinh', 'Tên khoản (ép cọc, hồ bơi...)');
+                    if (r != null) {
+                      pr.extras.add(r);
+                      _changed();
+                    }
+                  })),
+          for (var i = 0; i < pr.extras.length; i++)
+            Dismissible(
+              key: ObjectKey(pr.extras[i]),
+              background: Container(color: Colors.red.shade200),
+              onDismissed: (_) {
+                removeWithUndo(context, pr.extras, i, _changed);
+              },
+              child: ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(pr.extras[i].name),
+                  trailing: Text(money(pr.extras[i].amount))),
+            ),
+        ]),
+        panel([
+        sectionTitle(context, 'Chiết khấu và VAT'),
+        Wrap(spacing: 6, children: [
+          ChoiceChip(
+              label: const Text('Chiết khấu %'),
+              selected: opt.byPct,
+              onSelected: (_) => _discMode(true)),
+          ChoiceChip(
+              label: const Text('Chiết khấu số tiền'),
+              selected: !opt.byPct,
+              onSelected: (_) => _discMode(false)),
+        ]),
+        field(discCtl, opt.byPct ? 'Chiết khấu (%)' : 'Chiết khấu (đ)',
+            number: opt.byPct, money: !opt.byPct, onChanged: (_) => _opt()),
+        const SizedBox(height: 8),
+        Wrap(spacing: 6, children: [
+          for (final v in const [0.0, 8.0, 10.0])
+            ChoiceChip(
+                label: Text(v == 0 ? 'Không VAT' : 'VAT ${fmt(v)}%'),
+                selected: opt.vat == v,
+                onSelected: (_) {
+                  vatCtl.text = v == 0 ? '' : fmt(v);
+                  _opt();
+                }),
+        ]),
+        field(vatCtl, 'VAT (%)', number: true, onChanged: (_) => _opt()),
+        ]),
+        const SizedBox(height: 8),
+        Card(
+          color: cs.primaryContainer,
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              moneyRow('Tổng diện tích', '${(design ? pr.designArea : pr.totalArea).toStringAsFixed(2)} m²'),
+              if (design)
+                moneyRow('Thiết kế', money(pr.designCost))
+              else ...[
+                moneyRow('Thi công', money(pr.buildCost)),
+                moneyRow('Phát sinh', money(pr.extraCost)),
+              ],
+              if (totals.discount > 0 || totals.vat > 0) ...[
+                const Divider(),
+                moneyRow('Cộng', money(totals.subtotal)),
+                if (totals.discount > 0)
+                  moneyRow(
+                      'Chiết khấu${opt.byPct ? ' (${fmt(opt.disc)}%)' : ''}',
+                      money(-totals.discount)),
+                if (totals.vat > 0)
+                  moneyRow('VAT ${fmt(opt.vat)}%', money(totals.vat)),
+              ],
+              const Divider(),
+              moneyRow('TỔNG CỘNG', money(totals.total), bold: true),
+              Text('Bằng chữ: ${moneyWords(totals.total)}.',
+                  style: const TextStyle(fontSize: 13)),
+            ]),
+          ),
+        ),
+      ]),
+    );
+  }
+}
+
+class RadioRow extends StatelessWidget {
+  final String title, body;
+  final bool selected;
+  final VoidCallback onTap, onEdit;
+  const RadioRow(
+      {super.key,
+      required this.title,
+      required this.body,
+      required this.selected,
+      required this.onTap,
+      required this.onEdit});
+  @override
+  Widget build(BuildContext context) => Card(
+        color: selected ? const Color(0xFFFFEFE4) : Colors.white,
+        child: ListTile(
+          onTap: onTap,
+          leading: Icon(
+              selected ? Icons.radio_button_checked : Icons.radio_button_off,
+              color: selected ? brand : Colors.black38),
+          title: Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w700)),
+          subtitle: Text(body),
+          trailing:
+              IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: onEdit),
+        ),
+      );
+}

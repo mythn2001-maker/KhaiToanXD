@@ -1,0 +1,303 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
+import 'files.dart';
+import 'receipt.dart';
+import 'config.dart';
+import 'models.dart';
+import 'ui.dart';
+
+const cats = expenseCats;
+
+Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
+    [Expense? init]) {
+  final n = TextEditingController(text: init?.name ?? '');
+  final a = TextEditingController(text: init == null ? '' : group(init.amount));
+  var date = init == null
+      ? DateTime.now()
+      : DateTime.fromMillisecondsSinceEpoch(init.date);
+  var cat = init?.cat ?? 'Khác';
+  var bad = false;
+  final pays = cfg.payments;
+  final amts = splitPayments(pr.buildPayable, [for (final e in pays) e.value]);
+  return showDialog<Expense>(
+    context: context,
+    builder: (c) => StatefulBuilder(
+      builder: (c, setS) => AlertDialog(
+        title: Text(income ? 'Khoản thu' : 'Khoản chi'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Wrap(spacing: 6, children: [
+              if (income)
+                for (var i = 0; i < pays.length; i++)
+                  ActionChip(
+                      label: Text(pays[i].key),
+                      onPressed: () {
+                        n.text = pays[i].key;
+                        a.text = group(amts[i]);
+                      })
+              else
+                for (final k in cats)
+                  ChoiceChip(
+                      label: Text(k),
+                      selected: cat == k,
+                      onSelected: (_) => setS(() => cat = k)),
+            ]),
+            field(n, 'Nội dung'),
+            field(a, 'Số tiền (đ)',
+                money: true,
+                error: bad ? 'Nhập số tiền lớn hơn 0' : null,
+                onChanged: (_) {
+                  if (bad) setS(() => bad = false);
+                }),
+            TextButton.icon(
+                icon: const Icon(Icons.event),
+                label: Text(dmyDate(date)),
+                onPressed: () async {
+                  final d = await showDatePicker(
+                      context: c,
+                      initialDate: clampDate(date),
+                      firstDate: dateFirst,
+                      lastDate: dateLast);
+                  if (d != null) setS(() => date = d);
+                }),
+          ]),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () {
+                if (pm(a.text) <= 0) {
+                  setS(() => bad = true);
+                  return;
+                }
+                Navigator.pop(
+                  c,
+                  Expense(
+                      n.text.trim().isEmpty
+                          ? (income ? 'Thu tiền' : cat)
+                          : n.text.trim(),
+                      pm(a.text),
+                      date.millisecondsSinceEpoch,
+                      cat));
+              },
+              child: const Text('Lưu')),
+        ],
+      ),
+    ),
+  );
+}
+
+// Hộp thoại đặt dự toán chi theo nhóm; trả về null nếu huỷ
+Future<Map<String, double>?> showBudgetDialog(BuildContext context, Project pr) {
+  final ctl = {
+    for (final k in cats)
+      k: TextEditingController(
+          text: (pr.budget[k] ?? 0) > 0 ? group(pr.budget[k]!) : '')
+  };
+  return showDialog<Map<String, double>>(
+    context: context,
+    builder: (c) => AlertDialog(
+      title: const Text('Dự toán chi'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text(
+              'Đặt số tiền dự kiến chi cho từng nhóm, để trống nếu không theo dõi. '
+              'App cảnh báo khi đã chi từ 80% và khi vượt dự toán.',
+              style: TextStyle(fontSize: 13)),
+          for (final k in cats) field(ctl[k]!, '$k (đ)', money: true),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c), child: const Text('Huỷ')),
+        FilledButton(
+            onPressed: () => Navigator.pop(c, {
+                  for (final k in cats)
+                    if (pm(ctl[k]!.text) > 0) k: pm(ctl[k]!.text)
+                }),
+            child: const Text('Lưu')),
+      ],
+    ),
+  );
+}
+
+// Báo ngay khi một khoản chi làm nhóm vượt hoặc gần chạm dự toán
+void _budgetAlert(BuildContext context, Project pr, String cat, BudgetLevel before) {
+  if (!context.mounted) return;
+  final after = pr.budgetLevelOf(cat);
+  String? msg;
+  var color = Colors.orange.shade800;
+  if (after == BudgetLevel.over) {
+    msg = 'Vượt dự toán $cat: ${money(pr.spentIn(cat) - (pr.budget[cat] ?? 0))}';
+    color = Colors.red.shade700;
+  } else if (after == BudgetLevel.warn && before == BudgetLevel.ok) {
+    final pct = (pr.spentIn(cat) / (pr.budget[cat] ?? 1) * 100).round();
+    msg = 'Đã chi $pct% dự toán $cat';
+  }
+  if (msg == null) return;
+  ScaffoldMessenger.of(context)
+      .showSnackBar(SnackBar(content: Text(msg), backgroundColor: color));
+}
+
+class MoneySection extends StatelessWidget {
+  final Project pr;
+  final VoidCallback changed;
+  const MoneySection({super.key, required this.pr, required this.changed});
+
+  // Chụp biên lai: đọc chữ trên máy, điền sẵn, người dùng kiểm tra rồi bấm Lưu
+  Future<void> _scan(BuildContext context, ImageSource src) async {
+    try {
+      final x = await ImagePicker()
+          .pickImage(source: src, maxWidth: 2000, imageQuality: 90);
+      if (x == null) return;
+      final text = await native.invokeMethod<String>('ocr', {'path': x.path});
+      if (!context.mounted) return;
+      final r = parseReceipt(text ?? '');
+      final income = await showDialog<bool>(
+        context: context,
+        builder: (c) => SimpleDialog(
+          title: const Text('Ghi biên lai vào'),
+          children: [
+            for (final v in [r.income, !r.income])
+              SimpleDialogOption(
+                  onPressed: () => Navigator.pop(c, v),
+                  child: Text(
+                      '${v ? 'Khoản thu' : 'Khoản chi'}${v == r.income ? ' (đề xuất)' : ''}')),
+          ],
+        ),
+      );
+      if (income == null || !context.mounted) return;
+      if (r.amount == 0) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+            content: Text('Không đọc được số tiền, hãy nhập tay')));
+      }
+      final e = await editEntry(
+          context,
+          pr,
+          income,
+          Expense(r.note, r.amount,
+              (r.date ?? DateTime.now()).millisecondsSinceEpoch));
+      if (e == null) return;
+      final before = pr.budgetLevelOf(e.cat);
+      (income ? pr.receipts : pr.expenses).add(e);
+      changed();
+      if (!income && context.mounted) _budgetAlert(context, pr, e.cat, before);
+    } on PlatformException catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Không đọc được biên lai: ${e.message}')));
+      }
+    }
+  }
+
+  List<Widget> _list(BuildContext context, List<Expense> list, bool income) => [
+        sectionTitle(context, income ? 'Thu tiền khách' : 'Chi phí',
+            action: TextButton.icon(
+                icon: const Icon(Icons.add),
+                label: const Text('Thêm'),
+                onPressed: () async {
+                  final r = await editEntry(context, pr, income);
+                  if (r != null) {
+                    final before = pr.budgetLevelOf(r.cat);
+                    list.add(r);
+                    changed();
+                    if (!income && context.mounted) {
+                      _budgetAlert(context, pr, r.cat, before);
+                    }
+                  }
+                })),
+        for (var i = 0; i < list.length; i++)
+          Dismissible(
+            key: ObjectKey(list[i]),
+            background: Container(color: Colors.red.shade200),
+            onDismissed: (_) => removeWithUndo(context, list, i, changed),
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(list[i].name),
+              subtitle: Text(
+                  '${dmyDate(DateTime.fromMillisecondsSinceEpoch(list[i].date))}'
+                  '${income ? '' : ' · ${list[i].cat}'}'),
+              trailing: Text(money(list[i].amount)),
+              onTap: () async {
+                final r = await editEntry(context, pr, income, list[i]);
+                if (r != null) {
+                  final before = pr.budgetLevelOf(r.cat);
+                  list[i] = r;
+                  changed();
+                  if (!income && context.mounted) {
+                    _budgetAlert(context, pr, r.cat, before);
+                  }
+                }
+              },
+            ),
+          ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final got = pr.receipts.fold(0.0, (a, e) => a + e.amount);
+    final cash = got - pr.spent;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      sectionTitle(context, 'Dòng tiền',
+          action: TextButton.icon(
+              icon: const Icon(Icons.savings_outlined),
+              label: const Text('Dự toán chi'),
+              onPressed: () async {
+                final r = await showBudgetDialog(context, pr);
+                if (r != null) {
+                  pr.budget = r;
+                  changed();
+                }
+              })),
+      if (pr.overBudget.isNotEmpty)
+        Card(
+          color: Colors.red.shade50,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Text(
+                'Vượt dự toán chi: ${pr.overBudget.entries.map((e) => '${e.key} (+${money(e.value)})').join(', ')}',
+                style: TextStyle(
+                    color: Colors.red.shade800, fontWeight: FontWeight.bold)),
+          ),
+        ),
+      Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(children: [
+            moneyRow('Giá trị thi công', money(pr.buildPayable)),
+            moneyRow('Đã thu', money(got)),
+            moneyRow('Còn phải thu', money(pr.buildPayable - got)),
+            moneyRow('Đã chi', money(pr.spent)),
+            for (final k in cats)
+              if (pr.expenses.any((e) => e.cat == k) || (pr.budget[k] ?? 0) > 0)
+                moneyRow(
+                    '   $k',
+                    (pr.budget[k] ?? 0) > 0
+                        ? '${money(pr.spentIn(k))} / ${money(pr.budget[k]!)}'
+                        : money(pr.spentIn(k)),
+                    color: switch (pr.budgetLevelOf(k)) {
+                      BudgetLevel.over => Colors.red,
+                      BudgetLevel.warn => Colors.orange.shade800,
+                      _ => null,
+                    }),
+            const Divider(),
+            moneyRow(cash < 0 ? 'Đang âm vốn' : 'Đang dư', money(cash),
+                bold: true, color: cash < 0 ? Colors.red : null),
+          ]),
+        ),
+      ),
+      Wrap(spacing: 6, children: [
+        ActionChip(
+            avatar: const Icon(Icons.receipt_long),
+            label: const Text('Chụp biên lai'),
+            onPressed: () => _scan(context, ImageSource.camera)),
+        ActionChip(
+            avatar: const Icon(Icons.image),
+            label: const Text('Ảnh biên lai có sẵn'),
+            onPressed: () => _scan(context, ImageSource.gallery)),
+      ]),
+      ..._list(context, pr.receipts, true),
+      ..._list(context, pr.expenses, false),
+    ]);
+  }
+}
