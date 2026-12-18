@@ -5,6 +5,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'config.dart';
 import 'models.dart';
+import 'pdf_style.dart';
 import 'quote_terms.dart';
 
 pw.MemoryImage? _loadLogo(String b64) {
@@ -16,7 +17,11 @@ pw.MemoryImage? _loadLogo(String b64) {
   }
 }
 
-Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async {
+Future<Uint8List> buildPdf(Project pr, Company co,
+    {required bool design, PdfStyle? style}) async {
+  final st = style ?? pdfStyle;
+  final pal = st.palette;
+  final modern = st.modern;
   final list = design ? pr.designItems : pr.items;
   final sumArea = design ? pr.designArea : pr.totalArea;
   final terms = termsOf(pr, design);
@@ -25,17 +30,37 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
       pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Regular.ttf'));
   final bold =
       pw.Font.ttf(await rootBundle.load('assets/fonts/Roboto-Bold.ttf'));
-  final doc = pw.Document(theme: pw.ThemeData.withFont(base: reg, bold: bold));
+  final doc = pw.Document();
 
-  const orange = PdfColor.fromInt(0xFFE8722C);
+  final orange = pal.main; // màu nhấn theo bảng màu đã chọn
   const dark = PdfColor.fromInt(0xFF33363B);
   const soft = PdfColor.fromInt(0xFFF4F4F5);
-  const peach = PdfColor.fromInt(0xFFFFF1E6);
+  final titleColor = modern ? dark : pal.deep;
   final head = pw.TextStyle(fontWeight: pw.FontWeight.bold);
   final white = pw.TextStyle(
       color: PdfColors.white, fontSize: 10, fontWeight: pw.FontWeight.bold);
-  const headBg = pw.BoxDecoration(color: dark);
-  final grid = pw.TableBorder.all(color: PdfColors.grey300, width: .7);
+  final headBg = pw.BoxDecoration(color: modern ? dark : pal.main);
+  final grid =
+      pw.TableBorder.all(color: modern ? PdfColors.grey300 : pal.line, width: .7);
+
+  // Bảng dùng chung cho mọi mục để hai kiểu luôn đồng bộ
+  pw.Widget tbl(List<String> headers, List<List<String>> data,
+          {Map<int, pw.TableColumnWidth>? columnWidths,
+          Map<int, pw.Alignment>? cellAlignments}) =>
+      pw.TableHelper.fromTextArray(
+        headers: headers,
+        data: data,
+        headerStyle: white,
+        border: grid,
+        headerDecoration: headBg,
+        cellStyle: const pw.TextStyle(fontSize: 10),
+        rowDecoration:
+            modern ? null : const pw.BoxDecoration(color: PdfColors.white),
+        oddRowDecoration: pw.BoxDecoration(
+            color: modern ? const PdfColor.fromInt(0xFFFAFAFA) : pal.tint),
+        columnWidths: columnWidths,
+        cellAlignments: cellAlignments,
+      );
 
   final logo = _loadLogo(co.logo);
 
@@ -59,7 +84,9 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
             if (co.name.isNotEmpty)
               pw.Text(co.name.toUpperCase(),
                   style: pw.TextStyle(
-                      fontSize: 14, fontWeight: pw.FontWeight.bold)),
+                      fontSize: 14,
+                      color: modern ? PdfColors.black : pal.deep,
+                      fontWeight: pw.FontWeight.bold)),
             if (co.address.isNotEmpty)
               pw.Text('Địa chỉ: ${co.address}',
                   style: pw.TextStyle(fontSize: 10)),
@@ -70,19 +97,31 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
         ),
       ]),
       pw.SizedBox(height: 6),
-      pw.Row(children: [
-        pw.Expanded(child: pw.Container(height: 4, color: orange)),
-        pw.SizedBox(width: 3),
-        pw.Expanded(child: pw.Container(height: 4, color: dark)),
-      ]),
+      if (modern)
+        pw.Row(children: [
+          pw.Expanded(child: pw.Container(height: 4, color: orange)),
+          pw.SizedBox(width: 3),
+          pw.Expanded(child: pw.Container(height: 4, color: dark)),
+        ])
+      else
+        pw.Container(height: 1.2, color: orange),
       pw.SizedBox(height: 10),
     ]);
   }
 
   pw.Widget heading(String t) => pw.Padding(
         padding: const pw.EdgeInsets.only(top: 18, bottom: 6),
-        child: pw.Text(t,
-            style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
+        child: pw.Row(children: [
+          if (modern) ...[
+            pw.Container(width: 4, height: 14, color: orange),
+            pw.SizedBox(width: 6),
+          ],
+          pw.Text(t,
+              style: pw.TextStyle(
+                  fontSize: 14,
+                  color: titleColor,
+                  fontWeight: pw.FontWeight.bold)),
+        ]),
       );
 
   final areaRows = [
@@ -145,27 +184,47 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
   final amts = splitPayments(total, [for (final e in pays) e.value]);
 
   doc.addPage(pw.MultiPage(
-    pageFormat: PdfPageFormat.a4,
-    margin: const pw.EdgeInsets.all(36),
-    footer: (c) => pw.Align(
-        alignment: pw.Alignment.centerRight,
-        child: pw.Text('Trang ${c.pageNumber}/${c.pagesCount}',
-            style: pw.TextStyle(fontSize: 9))),
+    pageTheme: pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.all(36),
+      theme: pw.ThemeData.withFont(base: reg, bold: bold),
+      // kiểu nhẹ nhàng: nền kem nhạt phủ kín trang, kể cả phần lề
+      buildBackground: modern
+          ? null
+          : (c) => pw.FullPage(
+              ignoreMargins: true, child: pw.Container(color: pal.bg)),
+    ),
+    footer: (c) => pw.Column(children: [
+      pw.Container(
+          height: .8, color: modern ? PdfColors.grey300 : pal.line),
+      pw.SizedBox(height: 4),
+      pw.Align(
+          alignment: pw.Alignment.centerRight,
+          child: pw.Text('Trang ${c.pageNumber}/${c.pagesCount}',
+              style: pw.TextStyle(fontSize: 9))),
+    ]),
     build: (c) => [
       header(),
       pw.Center(
           child: pw.Text(design ? 'BÁO GIÁ THIẾT KẾ' : 'BÁO GIÁ THI CÔNG',
               style: pw.TextStyle(
-                  fontSize: 22, color: dark, fontWeight: pw.FontWeight.bold))),
+                  fontSize: 22,
+                  color: titleColor,
+                  fontWeight: pw.FontWeight.bold))),
       pw.SizedBox(height: 4),
       pw.Center(child: pw.Container(width: 60, height: 2.5, color: orange)),
       pw.SizedBox(height: 14),
       pw.Container(
         width: double.infinity,
         padding: const pw.EdgeInsets.all(12),
-        decoration: const pw.BoxDecoration(
-            color: soft,
-            border: pw.Border(left: pw.BorderSide(color: orange, width: 4))),
+        decoration: modern
+            ? pw.BoxDecoration(
+                color: soft,
+                border: pw.Border(left: pw.BorderSide(color: orange, width: 4)))
+            : pw.BoxDecoration(
+                color: PdfColors.white,
+                border: pw.Border.all(color: pal.line, width: .8),
+                borderRadius: pw.BorderRadius.circular(8)),
         child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
@@ -188,13 +247,9 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
             ]),
       ),
       heading('1. Diện tích'),
-      pw.TableHelper.fromTextArray(
-        headers: ['STT', 'Hạng mục', 'Cách tính', 'Hệ số', 'Diện tích (m²)'],
-        data: areaRows,
-        headerStyle: white,
-        border: grid,
-        headerDecoration: headBg,
-        cellStyle: pw.TextStyle(fontSize: 10),
+      tbl(
+        ['STT', 'Hạng mục', 'Cách tính', 'Hệ số', 'Diện tích (m²)'],
+        areaRows,
         cellAlignments: {
           0: pw.Alignment.center,
           1: pw.Alignment.centerLeft,
@@ -211,15 +266,11 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
         },
       ),
       heading('2. Chi phí'),
-      pw.TableHelper.fromTextArray(
-        headers: design
+      tbl(
+        design
             ? ['STT', 'Nội dung công việc', 'Đơn vị', 'Số lượng', 'Đơn giá\n(đ/m²)', 'Thành tiền\n(đ)']
             : ['Hạng mục', 'Đơn giá', 'Thành tiền'],
-        data: costRows,
-        headerStyle: white,
-        border: grid,
-        headerDecoration: headBg,
-        cellStyle: const pw.TextStyle(fontSize: 10),
+        costRows,
         columnWidths: design
             ? {
                 0: const pw.FixedColumnWidth(30),
@@ -262,11 +313,16 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
         width: double.infinity,
         padding: const pw.EdgeInsets.all(8),
         alignment: pw.Alignment.centerRight,
-        decoration: pw.BoxDecoration(
-            color: peach, border: pw.Border.all(color: orange)),
+        decoration: modern
+            ? pw.BoxDecoration(
+                color: pal.tint, border: pw.Border.all(color: orange))
+            : pw.BoxDecoration(
+                color: pal.main, borderRadius: pw.BorderRadius.circular(6)),
         child: pw.Text('TỔNG CỘNG: ${money(total)}',
             style: pw.TextStyle(
-                fontSize: 15, color: orange, fontWeight: pw.FontWeight.bold)),
+                fontSize: 15,
+                color: modern ? pal.ink : PdfColors.white,
+                fontWeight: pw.FontWeight.bold)),
       ),
       pw.SizedBox(height: 2),
       pw.Align(
@@ -276,12 +332,9 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
       ),
       if (showCmp) ...[
         heading(tCmp),
-        pw.TableHelper.fromTextArray(
-          headers: ['Gói', 'Đơn giá/m²', 'Thành tiền'],
-          headerStyle: white,
-        border: grid,
-          headerDecoration: headBg,
-          data: [
+        tbl(
+          ['Gói', 'Đơn giá/m²', 'Thành tiền'],
+          [
             for (final k in cfg.packs.keys)
               () {
                 final price = k == pr.pack
@@ -303,12 +356,9 @@ Future<Uint8List> buildPdf(Project pr, Company co, {required bool design}) async
       ],
       if (pays.isNotEmpty) ...[
         heading(tPay),
-        pw.TableHelper.fromTextArray(
-          headers: ['Đợt', 'Tỷ lệ', 'Số tiền'],
-          headerStyle: white,
-        border: grid,
-          headerDecoration: headBg,
-          data: [
+        tbl(
+          ['Đợt', 'Tỷ lệ', 'Số tiền'],
+          [
             for (var i = 0; i < pays.length; i++)
               [pays[i].key, '${fmt(pays[i].value)}%', money(amts[i])]
           ],

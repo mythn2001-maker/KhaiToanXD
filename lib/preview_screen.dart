@@ -3,6 +3,7 @@ import 'package:printing/printing.dart';
 import 'files.dart';
 import 'models.dart';
 import 'pdf_export.dart';
+import 'pdf_style.dart';
 import 'quote_terms.dart';
 import 'ui.dart';
 
@@ -23,6 +24,35 @@ class PreviewScreen extends StatefulWidget {
 
 class _PreviewState extends State<PreviewScreen> {
   var version = 0;
+  var style = pdfStyle;
+
+  @override
+  void initState() {
+    super.initState();
+    loadPdfStyle().then((_) {
+      if (!mounted || style == pdfStyle) return;
+      setState(() {
+        style = pdfStyle;
+        version++;
+      });
+    });
+  }
+
+  Future<void> _pickStyle() async {
+    final r = await showModalBottomSheet<PdfStyle>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _StyleSheet(initial: style),
+    );
+    if (r == null || r == style) return;
+    await savePdfStyle(r);
+    if (!mounted) return;
+    setState(() {
+      style = r;
+      version++;
+    });
+  }
   Project get pr => widget.project;
 
   Future<void> _edit() async {
@@ -83,7 +113,8 @@ class _PreviewState extends State<PreviewScreen> {
     freezeQuote(pr, widget.design); // chốt số, ngày và điều khoản khi xuất
     widget.onSave();
     setState(() {});
-    final bytes = await buildPdf(pr, widget.company, design: widget.design);
+    final bytes =
+        await buildPdf(pr, widget.company, design: widget.design, style: style);
     if (!mounted) return;
     final kind = widget.design ? 'thiết kế' : 'thi công';
     await saveOrShare(context, bytes,
@@ -93,6 +124,10 @@ class _PreviewState extends State<PreviewScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Xem báo giá'), actions: [
+          IconButton(
+              tooltip: 'Kiểu trình bày và màu PDF',
+              icon: const Icon(Icons.palette_outlined),
+              onPressed: _pickStyle),
           IconButton(
               tooltip: 'Lập lại báo giá',
               icon: const Icon(Icons.restart_alt),
@@ -110,7 +145,7 @@ class _PreviewState extends State<PreviewScreen> {
             final d = DateTime.tryParse(t['date']!) ?? DateTime.now();
             return Container(
               width: double.infinity,
-              color: const Color(0xFFFFEFE4),
+              color: Color(style.palette.tint.toInt()),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
               child: Text(
                   'Số ${t['no']} · Ngày lập ${dmyDate(d)} · '
@@ -122,9 +157,145 @@ class _PreviewState extends State<PreviewScreen> {
             child: PdfPreview(
                 key: ValueKey(version),
                 useActions: false,
-                build: (_) =>
-                    buildPdf(pr, widget.company, design: widget.design)),
+                build: (_) => buildPdf(pr, widget.company,
+                    design: widget.design, style: style)),
           ),
         ]),
+      );
+}
+
+// Hộp chọn kiểu trình bày (2 kiểu) và màu (4 màu) cho file PDF
+class _StyleSheet extends StatefulWidget {
+  final PdfStyle initial;
+  const _StyleSheet({required this.initial});
+  @override
+  State<_StyleSheet> createState() => _StyleSheetState();
+}
+
+class _StyleSheetState extends State<_StyleSheet> {
+  late PdfStyle cur = widget.initial;
+
+  Widget _layoutCard(PdfLayout l) {
+    final on = cur.layout == l;
+    final pal = cur.palette;
+    final main = Color(pal.main.toInt());
+    final modern = l == PdfLayout.modern;
+    final cs = Theme.of(context).colorScheme;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => cur = cur.copyWith(layout: l)),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+                color: on ? cs.primary : Colors.black26, width: on ? 2.5 : 1),
+          ),
+          child: Column(children: [
+            // hình thu nhỏ của trang giấy
+            Container(
+              height: 96,
+              width: double.infinity,
+              padding: const EdgeInsets.all(8),
+              color: modern ? Colors.white : Color(pal.bg.toInt()),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (modern)
+                  Row(children: [
+                    Expanded(child: Container(height: 4, color: main)),
+                    const SizedBox(width: 2),
+                    Expanded(child: Container(height: 4, color: const Color(0xFF33363B))),
+                  ])
+                else
+                  Container(height: 1.5, color: main),
+                const SizedBox(height: 8),
+                Container(
+                    height: 14,
+                    decoration: BoxDecoration(
+                        color: modern ? const Color(0xFF33363B) : main)),
+                const SizedBox(height: 3),
+                Container(height: 7, color: Colors.black12),
+                const SizedBox(height: 3),
+                Container(height: 7, color: Colors.black12),
+                const Spacer(),
+                Container(
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: modern ? Color(pal.tint.toInt()) : main,
+                    border: modern ? Border.all(color: main) : null,
+                    borderRadius: BorderRadius.circular(modern ? 0 : 3),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 8),
+            Text(layoutNames[l]!,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(layoutHints[l]!,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 11.5)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _dot(PdfAccent a) {
+    final on = cur.accent == a;
+    return InkWell(
+      customBorder: const CircleBorder(),
+      onTap: () => setState(() => cur = cur.copyWith(accent: a)),
+      child: Padding(
+        padding: const EdgeInsets.all(4),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Color(palettes[a]!.main.toInt()),
+              border: Border.all(
+                  color: on ? Colors.black87 : Colors.transparent, width: 3),
+            ),
+            child: on
+                ? const Icon(Icons.check, color: Colors.white)
+                : null,
+          ),
+          const SizedBox(height: 4),
+          Text(accentNames[a]!, style: const TextStyle(fontSize: 12)),
+        ]),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Text('Kiểu trình bày',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              _layoutCard(PdfLayout.modern),
+              const SizedBox(width: 12),
+              _layoutCard(PdfLayout.soft),
+            ]),
+            const SizedBox(height: 18),
+            const Text('Màu sắc',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [for (final a in PdfAccent.values) _dot(a)]),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                  onPressed: () => Navigator.pop(context, cur),
+                  child: const Text('Áp dụng')),
+            ),
+          ]),
+        ),
       );
 }

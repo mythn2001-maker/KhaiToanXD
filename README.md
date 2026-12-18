@@ -43,6 +43,11 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
 
 ## Lịch sử phiên bản
 
+### v2.7.2
+- Workflow: kiểm tra khóa ký ngay sau khi chép khóa (trước bước Build APK), in rõ nguồn khóa (Secrets hay repo),
+  vân tay cần có và vân tay thực tế; bước kiểm tra APK cũng in cả hai để dễ tìm nguyên nhân. Gradle được trỏ cố định
+  tới `~/.android/debug.keystore`. Secret được bỏ khoảng trắng/xuống dòng trước khi giải mã.
+
 ### v2.7.1
 - Sửa lỗi test `cleanWorkers`: danh bạ thợ giờ bỏ mục có tên không phải chuỗi (ví dụ `{'n': 5}`); nghề và SĐT vẫn nhận số.
 
