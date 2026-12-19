@@ -242,8 +242,9 @@ class _QuoteState extends State<QuoteScreen> {
           physics: const NeverScrollableScrollPhysics(),
           buildDefaultDragHandles: false,
           itemCount: items.length,
-          onReorder: (from, to) {
-            reorderList(items, from, to);
+          // onReorderItem: chỉ số đích đã trừ sẵn phần tử bị nhấc ra; reorderList nhận chỉ số theo quy ước cũ nên cộng lại 1 khi kéo xuống
+          onReorderItem: (from, to) {
+            reorderList(items, from, to > from ? to + 1 : to);
             _changed();
           },
           proxyDecorator: (child, index, animation) => Material(

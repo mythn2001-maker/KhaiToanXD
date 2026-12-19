@@ -5,7 +5,6 @@ import 'package:image_picker/image_picker.dart';
 import 'files.dart';
 import 'log_section.dart' show photoFile;
 import 'receipt.dart';
-import 'config.dart';
 import 'contract.dart';
 import 'models.dart';
 import 'ui.dart';
