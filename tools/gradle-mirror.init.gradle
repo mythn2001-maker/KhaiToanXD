@@ -1,0 +1,21 @@
+// Init script cho Gradle (chép vào ~/.gradle/init.d/ trong workflow).
+// Lý do: repo.maven.apache.org hay trả 429 "Too Many Requests" cho máy chủ GitHub Actions.
+// Mirror Maven Central của Google được thêm lên đầu danh sách, Gradle chỉ hỏi
+// repo chính thức khi mirror không có file. Áp dụng cho cả plugin lẫn thư viện,
+// kể cả các build lồng nhau của Flutter (flutter_tools/gradle).
+def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { name = 'CentralMirrorPlugins'; url = uri(mirrorUrl) }
+    }
+}
+
+gradle.beforeProject { project ->
+    project.buildscript.repositories {
+        maven { name = 'CentralMirrorBuildscript'; url = uri(mirrorUrl) }
+    }
+    project.repositories {
+        maven { name = 'CentralMirror'; url = uri(mirrorUrl) }
+    }
+}
