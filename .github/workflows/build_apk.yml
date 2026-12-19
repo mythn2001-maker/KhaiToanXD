@@ -26,6 +26,29 @@ jobs:
           flutter-version: '3.47.x'
           cache: true
 
+      # Gradle tải ~vài trăm thư viện mỗi lần build; Maven Central hay chặn 429 khi tải dồn.
+      # Cache giúp những lần sau gần như không phải tải lại, mirror + thử lại lo lần đầu.
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('pubspec.lock', '.github/workflows/build_apk.yml', 'tools/gradle-mirror.init.gradle') }}
+          restore-keys: |
+            gradle-${{ runner.os }}-
+
+      - name: Cấu hình Gradle chống lỗi 429 (mirror và thử lại)
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp tools/gradle-mirror.init.gradle ~/.gradle/init.d/mirror.init.gradle
+          cat >> ~/.gradle/gradle.properties <<'PROPS'
+          org.gradle.internal.repository.max.retries=6
+          org.gradle.internal.repository.initial.backoff=3000
+          org.gradle.internal.http.connectionTimeout=60000
+          org.gradle.internal.http.socketTimeout=120000
+          PROPS
+
       - name: Tạo thư mục android, đặt tên app và icon
         run: |
           flutter create --platforms=android --project-name xaydung_calc --org vn.khaitoan _gen
@@ -81,7 +104,15 @@ jobs:
         run: |
           BUILD_NUMBER=$(( $(date -u +%s) / 60 ))
           echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$GITHUB_ENV"
-          flutter build apk --release --target-platform android-arm64 --build-number="$BUILD_NUMBER"
+          for i in 1 2 3; do
+            if flutter build apk --release --target-platform android-arm64 --build-number="$BUILD_NUMBER"; then
+              exit 0
+            fi
+            echo "::warning::Build lần $i lỗi (thường do tải thư viện bị giới hạn 429). Chờ rồi thử lại..."
+            sleep $(( i * 45 ))
+          done
+          echo "::error::Build lỗi sau 3 lần thử"
+          exit 1
 
       # Sai tên gói thì điện thoại coi là app khác và cài song song
       - name: Kiểm tra tên gói và số bản
