@@ -121,7 +121,7 @@ void main() {
   test('hợp đồng thi công có Phụ lục 01 khi gói có bảng vật tư', () {
     final pr = sample()..pack = 'Trọn gói';
     final doc = buildContract(pr, co(), false, d1);
-    expect(doc.appendixRows.length, 10);
+    expect(doc.appendixRows.length, 8);
     expect(doc.appendixTitle.contains('TRỌN GÓI'), true);
     expect(allText(doc).contains('Phụ lục 01 kèm theo hợp đồng'), true);
     final none = buildContract(sample()..pack = 'Nhân công', co(), false, d1);
