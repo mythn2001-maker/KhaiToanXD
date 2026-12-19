@@ -74,10 +74,35 @@ class _QuoteState extends State<QuoteScreen> {
     _changed();
   }
 
+  // Có ít nhất một dịch vụ thiết kế đang bật: báo giá tính theo dịch vụ, không theo loại
+  bool get _svcOn => pr.activeServices.isNotEmpty;
+  bool _typeOn(String t) => !_svcOn && pr.dtype == t;
+
   void _type(String t) {
     pr.dtype = t;
     priceCtl.text = group(typePrice(t));
     _changed();
+  }
+
+  // Bật/tắt một loại thiết kế: bật loại này thì loại kia tắt và các dịch vụ thiết kế tắt theo.
+  // Khi chưa dùng dịch vụ, không được tắt hết cả hai loại.
+  void _toggleType(String t, bool on) {
+    if (!on) {
+      if (_typeOn(t)) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(
+              content: Text(
+                  'Phải chọn một loại thiết kế. Bật loại còn lại để đổi, hoặc dùng Dịch vụ thiết kế.')));
+      }
+      return;
+    }
+    if (_svcOn) {
+      for (final e in pr.dsvc) {
+        e.on = false;
+      }
+    }
+    _type(t);
   }
 
   Future<void> _editType(String t) async {
@@ -113,7 +138,7 @@ class _QuoteState extends State<QuoteScreen> {
       await saveConfigNow();
     } catch (_) {}
     if (!mounted) return;
-    if (pr.dtype == t) {
+    if (_typeOn(t)) {
       _type(t);
     } else {
       setState(() {});
@@ -260,8 +285,8 @@ class _QuoteState extends State<QuoteScreen> {
               RadioRow(
                   title: '$t · ${money(typePrice(t))}/m²',
                   body: cfg.text['$t - nội dung'] ?? '',
-                  selected: pr.dtype == t,
-                  onTap: () => _type(t),
+                  selected: _typeOn(t),
+                  onChanged: (on) => _toggleType(t, on),
                   onEdit: () => _editType(t)),
           ]),
         if (!design)
@@ -291,8 +316,8 @@ class _QuoteState extends State<QuoteScreen> {
                     label: Text(pr.dsvc.isEmpty ? 'Thiết lập' : 'Sửa'),
                     onPressed: _services)),
             Text(pr.activeServices.isEmpty
-                ? 'Đang tính một dòng: tổng diện tích × đơn giá. Thiết lập để chia nhiều dòng (kiến trúc, nội thất, cảnh quan, hồ sơ xin phép).'
-                : '${pr.activeServices.length} dịch vụ đang bật · ${money(pr.designCost)}. Đơn giá m² bên dưới không dùng khi có dịch vụ.'),
+                ? 'Đang tính một dòng: tổng diện tích × đơn giá. Thiết lập để chia nhiều dòng (kiến trúc, nội thất, cảnh quan, hồ sơ xin phép). Bật dịch vụ thì Loại thiết kế tự tắt.'
+                : '${pr.activeServices.length} dịch vụ đang bật · ${money(pr.designCost)}. Loại thiết kế ở trên đã tắt; đơn giá m² bên dưới không dùng khi có dịch vụ.'),
           ]),
         panel([
         sectionTitle(context,
@@ -399,27 +424,29 @@ class _QuoteState extends State<QuoteScreen> {
   }
 }
 
+// Một loại thiết kế: công tắc bật/tắt, bấm cả dòng cũng đổi trạng thái
 class RadioRow extends StatelessWidget {
   final String title, body;
   final bool selected;
-  final VoidCallback onTap, onEdit;
+  final ValueChanged<bool> onChanged;
+  final VoidCallback onEdit;
   const RadioRow(
       {super.key,
       required this.title,
       required this.body,
       required this.selected,
-      required this.onTap,
+      required this.onChanged,
       required this.onEdit});
   @override
   Widget build(BuildContext context) => Card(
         color: selected ? const Color(0xFFFFEFE4) : Colors.white,
         child: ListTile(
-          onTap: onTap,
-          leading: Icon(
-              selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selected ? brand : Colors.black38),
+          onTap: () => onChanged(!selected),
+          leading: Switch(value: selected, onChanged: onChanged),
           title: Text(title,
-              style: const TextStyle(fontWeight: FontWeight.w700)),
+              style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: selected ? null : Colors.black54)),
           subtitle: Text(body),
           trailing:
               IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: onEdit),

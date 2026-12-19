@@ -97,11 +97,15 @@ void main() {
   test('bảng vật tư cam kết theo gói', () {
     final pr = sample()..pack = 'Phần thô';
     final rows = materialRows(pr);
-    expect(rows.length, 5);
-    expect(rows.first, ['1', 'Thép xây dựng', 'Theo thỏa thuận']);
+    expect(rows.length, 4);
+    expect(rows.first, [
+      '1',
+      'Kết cấu & Xây tô',
+      'Thép Việt Nhật / Hòa Phát; Xi măng Insee / Hà Tiên; Bê tông tươi M250-300; Gạch Tuynel Đồng Nai'
+    ]);
     expect(materialRows(sample()..pack = 'Nhân công'), isEmpty);
     expect(materialRows(sample()), isEmpty); // chưa chọn gói
-    expect(materialRows(sample()..pack = 'Trọn gói').length, 10);
+    expect(materialRows(sample()..pack = 'Trọn gói').length, 8);
     final saved = Map.of(cfg.text);
     addTearDown(() => cfg.text
       ..clear()

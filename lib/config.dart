@@ -1,23 +1,59 @@
 import 'dart:convert';
-// 6 đợt thanh toán thi công mặc định
+// 6 đợt thanh toán thi công mặc định (từ v3.5)
 const _payBuild = 'Ngay sau khi ký hợp đồng thi công;15\n'
+    'Sau khi hoàn thành thi công phần móng;15\n'
+    'Chia đều theo tiến độ đổ bê tông các sàn lầu & mái;25\n'
+    'Hoàn thành xây tô tường bao, tường ngăn & chống thấm;25\n'
+    'Hoàn thành ốp lát, sơn nước, lắp đặt thiết bị hoàn thiện;15\n'
+    'Nghiệm thu, bàn giao công trình đưa vào sử dụng;5';
+
+// Mặc định của v3.0 đến v3.4: gặp đúng chuỗi này thì đổi sang mặc định mới
+const _payBuildV34 = 'Ngay sau khi ký hợp đồng thi công;15\n'
     'Sau khi hoàn thành thi công phần móng;15\n'
     'Chia đều theo tiến độ đổ bê tông các sàn lầu và mái;25\n'
     'Hoàn thành xây tô tường bao, tường ngăn và chống thấm;25\n'
     'Hoàn thành ốp lát, sơn nước, lắp đặt thiết bị hoàn thiện;15\n'
     'Nghiệm thu, bàn giao công trình đưa vào sử dụng;5';
 
-// Mặc định cũ (5 đợt) của bản v2.x: gặp đúng chuỗi này thì đổi sang mặc định mới
+// Mặc định cũ (5 đợt) của bản v2.x
 const _payBuildOld =
     'Ký hợp đồng;20\nXong móng;20\nXong phần thô;30\nXong hoàn thiện;25\nBàn giao;5';
 
-const _matRough = 'Thép xây dựng;Theo thỏa thuận\n'
+// Bản 5 đợt của v2.x, hoặc bản 6 đợt 15-15-25-25-15-5 của v3.x (chỉ khác cách viết câu chữ)
+bool _isOldPay(String? t) {
+  if (t == null) return false;
+  if (t == _payBuildOld || t == _payBuildV34) return true;
+  final pct = [for (final e in parsePayments(t)) e.value];
+  return pct.length == 6 &&
+      const [15, 15, 25, 25, 15, 5]
+          .asMap()
+          .entries
+          .every((e) => pct[e.key] == e.value);
+}
+
+// Bảng vật tư cam kết: mỗi dòng "Hạng mục;Thương hiệu, quy cách"
+const _matRough =
+    'Kết cấu & Xây tô;Thép Việt Nhật / Hòa Phát; Xi măng Insee / Hà Tiên; Bê tông tươi M250-300; Gạch Tuynel Đồng Nai\n'
+    'Điện, Nước & Chống thấm;Dây điện Cadivi; Ống nước Bình Minh; Chống thấm Sika Latex TH / Kova CT-11A\n'
+    'Sơn nước & Trần;Bột trét Việt Mỹ / Dulux nội ngoại thất 2 lớp\n'
+    'Cửa & Thiết bị vệ sinh;Khung bao cửa định hình, lắp đặt sẵn đế âm chờ';
+
+const _matFinish =
+    'Gạch lát nền;80x80cm Granite bóng kiếng (Đồng Tâm / Prime - định mức 320.000đ/m²)\n'
+    'Thiết bị điện;Panasonic dòng Wide; Đèn LED âm trần Philips / Rạng Đông\n'
+    'Sơn nước & Trần (hoàn thiện);Sơn Dulux EasyClean nội thất & Weathershield ngoại thất; Trần thạch cao Vĩnh Tường\n'
+    'Cửa & Thiết bị vệ sinh (hoàn thiện);Cửa nhôm Xingfa; Thiết bị vệ sinh Inax / Toto cơ bản; Đá cầu thang Kim Sa Trung';
+
+const _matFull = '$_matRough\n$_matFinish';
+
+// Bảng vật tư mặc định của v3.4 trở về trước: gặp đúng chuỗi này thì đổi sang bảng mới
+const _matRoughOld = 'Thép xây dựng;Theo thỏa thuận\n'
     'Xi măng;Theo thỏa thuận\n'
     'Cát, đá, gạch xây;Theo thỏa thuận\n'
     'Bê tông;Theo thỏa thuận\n'
     'Ống nước, dây điện âm tường;Theo thỏa thuận';
 
-const _matFull = '$_matRough\n'
+const _matFullOld = '$_matRoughOld\n'
     'Gạch ốp lát;Theo thỏa thuận\n'
     'Sơn nước;Theo thỏa thuận\n'
     'Thiết bị vệ sinh;Theo thỏa thuận\n'
@@ -146,9 +182,7 @@ class Config {
     if (p == null) return false;
     reset();
     _loadAll(p);
-    if (text['Đợt thanh toán'] == _payBuildOld) {
-      text['Đợt thanh toán'] = _payBuild;
-    }
+    _upgradeDefaults();
     return true;
   }
 
@@ -162,9 +196,18 @@ class Config {
       };
     }
     _loadAll(j);
-    // Mặc định 5 đợt của bản cũ chuyển sang mặc định 6 đợt mới; bản người dùng đã sửa thì giữ nguyên
-    if (text['Đợt thanh toán'] == _payBuildOld) {
-      text['Đợt thanh toán'] = _payBuild;
+    _upgradeDefaults();
+  }
+
+  // Nội dung mặc định của bản cũ chuyển sang mặc định mới (đợt thanh toán, bảng vật tư).
+  // Bản người dùng đã tự sửa thì giữ nguyên.
+  void _upgradeDefaults() {
+    if (_isOldPay(text['Đợt thanh toán'])) text['Đợt thanh toán'] = _payBuild;
+    if (text['Vật tư - Phần thô'] == _matRoughOld) {
+      text['Vật tư - Phần thô'] = _matRough;
+    }
+    if (text['Vật tư - Trọn gói'] == _matFullOld) {
+      text['Vật tư - Trọn gói'] = _matFull;
     }
   }
 

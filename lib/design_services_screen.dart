@@ -20,6 +20,8 @@ class _State extends State<DesignServicesScreen> {
   Project get pr => widget.project;
 
   void _changed() {
+    // Có dịch vụ đang bật thì Loại thiết kế tự tắt (báo giá tính theo dịch vụ)
+    if (pr.activeServices.isNotEmpty) pr.dtype = '';
     pr.updated = DateTime.now().millisecondsSinceEpoch;
     widget.onSave();
     if (mounted) setState(() {});

@@ -43,6 +43,22 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
 
 ## Lịch sử phiên bản
 
+### v3.5.1
+- **Lưu ảnh biên lai**: "Chụp biên lai" và "Ảnh biên lai có sẵn" giữ lại ảnh cùng khoản Thu tiền khách hoặc Chi phí. Dòng thu/chi hiện ảnh nhỏ, bấm để xem cỡ lớn và phóng to.
+  Trong hộp thoại Khoản thu/Khoản chi có thể gỡ ảnh, hoặc đính kèm ảnh cho khoản nhập tay và khoản đã có. Huỷ không lưu thì ảnh tạm bị xoá.
+- Ảnh lưu thành `rc_<số>.jpg` cạnh ảnh nhật ký, được đưa vào file sao lưu .zip và khôi phục cùng dữ liệu. Ảnh không còn khoản nào dùng được dọn sau 30 ngày như ảnh nhật ký.
+- Dữ liệu: thêm trường `f` trong khoản thu/chi (chỉ ghi khi có ảnh). Dữ liệu v3.5.0 đọc bình thường. Test: `test/v35_test.dart`.
+
+### v3.5.0
+- **Loại thiết kế bật/tắt**: Loại 1 và Loại 2 là hai công tắc. Bật loại này thì loại kia tự tắt; khi chưa dùng Dịch vụ thiết kế thì không tắt được cả hai.
+- **Dịch vụ thiết kế loại trừ Loại thiết kế**: bật bất kỳ dịch vụ nào thì cả hai loại tự tắt. Chọn lại một loại thì các dịch vụ tự tắt (danh sách dịch vụ vẫn giữ để bật lại).
+  Dữ liệu cũ vừa có dịch vụ đang bật vừa có loại thì bỏ loại khi mở.
+- **Chụp biên lai tự điền nội dung và số tiền**: bộ đọc không phân biệt dấu và hoa thường (ảnh chụp hay mất dấu), nhận thêm dạng "1.600.000đ", "₫", "VND", "Ngày 05 tháng 12 năm 2026", nhãn "Nội dung/Diễn giải/Lời nhắn/Ghi chú".
+  Hoá đơn không có nhãn thì lấy dòng tên cửa hàng làm nội dung. Không đọc được số tiền thì ô để trống thay vì hiện "0".
+- **Đợt thanh toán thi công** mặc định theo mẫu 6 đợt 15-15-25-25-15-5 với câu chữ mới ("sàn lầu & mái", "tường ngăn & chống thấm"). Cấu hình đang dùng mặc định cũ tự chuyển sang; đã sửa tay thì giữ nguyên.
+- **Vật tư mặc định** Phần thô (4 nhóm) và Trọn gói (Phần thô + 4 dòng Hoàn thiện) theo thương hiệu mới. Bảng đã sửa tay thì giữ nguyên; muốn lấy bảng mới: Hệ số và đơn giá → Đặt lại mặc định.
+- Test mới: `test/v35_test.dart`.
+
 ### v3.4.0
 - **Logo trong bản Word**: logo công ty (PNG hoặc JPEG) hiện ở đầu hợp đồng .docx, bên trái tên công ty, tự co vừa khung 3,5 × 1,6 cm và giữ tỷ lệ.
   Định dạng khác (ví dụ WebP) hoặc ảnh lỗi thì bỏ qua logo, vẫn in tên công ty.

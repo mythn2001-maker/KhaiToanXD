@@ -40,10 +40,13 @@ Future<void> exportBackup(List<Project> projects, Company co) async {
       '${tmp.path}/khaitoan-${d.year}${two(d.month)}${two(d.day)}.zip';
   final photos = <String, File>{};
   for (final pr in projects) {
-    for (final l in pr.logs) {
-      if (l.photo.isEmpty) continue;
-      final f = await photoFile(l.photo);
-      if (await f.exists()) photos[l.photo.split('/').last] = f;
+    for (final name in [
+      for (final l in pr.logs) l.photo,
+      for (final e in [...pr.receipts, ...pr.expenses]) e.photo,
+    ]) {
+      if (name.isEmpty) continue;
+      final f = await photoFile(name);
+      if (await f.exists()) photos[name.split('/').last] = f;
     }
   }
   await writeBackupZip(path, {

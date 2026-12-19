@@ -155,7 +155,7 @@ class Project {
         'ditems': designItems.map((e) => e.toJson()).toList(),
       };
 
-  factory Project.fromJson(Map j) => Project(
+  factory Project.fromJson(Map j) => _fixType(Project(
         id: jStr(j['id'], DateTime.now().microsecondsSinceEpoch.toString()),
         name: jStr(j['name']),
         address: jStr(j['addr']),
@@ -202,7 +202,13 @@ class Project {
               if (e is Map) DesignService.fromJson(e)
         ]
         ..bcon = jStrMap(j['bcon'])
-        .._design = j['ditems'] is List ? jMaps(j['ditems'], Item.fromJson) : null;
+        .._design = j['ditems'] is List ? jMaps(j['ditems'], Item.fromJson) : null);
+
+  // Dữ liệu cũ vừa có dịch vụ đang bật vừa có loại thiết kế: bỏ loại (từ v3.5 hai cách tính loại trừ nhau)
+  static Project _fixType(Project p) {
+    if (p.activeServices.isNotEmpty) p.dtype = '';
+    return p;
+  }
 
   static Map<String, double> _nums(dynamic m) => {
         if (m is Map)

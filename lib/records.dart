@@ -124,10 +124,17 @@ class Expense {
   double amount;
   int date;
   String cat;
-  Expense(this.name, this.amount, this.date, [this.cat = 'Khác']);
-  Map<String, dynamic> toJson() => {'n': name, 'a': amount, 'd': date, 'c': cat};
+  String photo; // tên file ảnh biên lai (rc_<số>.jpg), rỗng nếu không có
+  Expense(this.name, this.amount, this.date, [this.cat = 'Khác', this.photo = '']);
+  Map<String, dynamic> toJson() => {
+        'n': name,
+        'a': amount,
+        'd': date,
+        'c': cat,
+        if (photo.isNotEmpty) 'f': photo,
+      };
   factory Expense.fromJson(Map j) => Expense(
-      jStr(j['n']), jNum(j['a']), jInt(j['d']), jStr(j['c'], 'Khác'));
+      jStr(j['n']), jNum(j['a']), jInt(j['d']), jStr(j['c'], 'Khác'), jStr(j['f']));
 }
 
 class Log {

@@ -97,7 +97,8 @@ class LogSection extends StatelessWidget {
       ]);
 }
 
-final _logPhoto = RegExp(r'^log_\d+\.jpg$');
+// log_: ảnh nhật ký, rc_: ảnh biên lai thu/chi
+final _logPhoto = RegExp(r'^(log|rc)_\d+\.jpg$');
 
 // Ảnh nhật ký không công trình nào dùng, không nằm trong bản lưu nào và quá [days] ngày
 List<String> orphanPhotos(Map<String, DateTime> files, Set<String> used,
@@ -134,8 +135,12 @@ Future<void> cleanPhotos(Store st, List<Project> projects) async {
   if (c != null) raws.add(c);
   final used = {
     for (final p in projects)
-      for (final g in p.logs)
-        if (g.photo.isNotEmpty) g.photo.split('/').last
+      ...[
+        for (final g in p.logs)
+          if (g.photo.isNotEmpty) g.photo.split('/').last,
+        for (final e in [...p.receipts, ...p.expenses])
+          if (e.photo.isNotEmpty) e.photo.split('/').last,
+      ]
   };
   for (final n in orphanPhotos(files, used, raws, DateTime.now())) {
     try {

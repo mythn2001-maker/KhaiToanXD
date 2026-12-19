@@ -1,7 +1,9 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'files.dart';
+import 'log_section.dart' show photoFile;
 import 'receipt.dart';
 import 'config.dart';
 import 'contract.dart';
@@ -10,14 +12,72 @@ import 'ui.dart';
 
 const cats = expenseCats;
 
+// Lưu bản sao ảnh biên lai vào thư mục dữ liệu của app, trả về tên file
+Future<String> saveReceiptPhoto(String srcPath) async {
+  final name = 'rc_${DateTime.now().microsecondsSinceEpoch}.jpg';
+  await File(srcPath).copy((await photoFile(name)).path);
+  return name;
+}
+
+Future<void> deleteReceiptPhoto(String name) async {
+  try {
+    if (name.isNotEmpty) await (await photoFile(name)).delete();
+  } catch (_) {}
+}
+
+Widget receiptThumb(String photo, {double size = 44}) => FutureBuilder<File>(
+      future: photoFile(photo),
+      builder: (_, s) => ClipRRect(
+        borderRadius: BorderRadius.circular(6),
+        child: SizedBox(
+          width: size,
+          height: size,
+          child: s.data == null
+              ? const SizedBox()
+              : Image.file(s.data!,
+                  fit: BoxFit.cover,
+                  cacheWidth: (size * 3).round(),
+                  errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
+        ),
+      ),
+    );
+
+// Xem ảnh biên lai cỡ lớn, phóng to bằng hai ngón tay
+void showReceiptPhoto(BuildContext context, String photo) => showDialog<void>(
+      context: context,
+      builder: (c) => Dialog(
+        insetPadding: const EdgeInsets.all(8),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Flexible(
+            child: FutureBuilder<File>(
+              future: photoFile(photo),
+              builder: (_, s) => s.data == null
+                  ? const SizedBox(height: 120)
+                  : InteractiveViewer(
+                      maxScale: 5,
+                      child: Image.file(s.data!,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Padding(
+                              padding: EdgeInsets.all(24),
+                              child: Text('Không tìm thấy ảnh biên lai'))),
+                    ),
+            ),
+          ),
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Đóng')),
+        ]),
+      ),
+    );
+
 Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
     [Expense? init]) {
   final n = TextEditingController(text: init?.name ?? '');
-  final a = TextEditingController(text: init == null ? '' : group(init.amount));
+  final a = TextEditingController(
+      text: init == null || init.amount <= 0 ? '' : group(init.amount));
   var date = init == null
       ? DateTime.now()
       : DateTime.fromMillisecondsSinceEpoch(init.date);
   var cat = init?.cat ?? 'Khác';
+  var photo = init?.photo ?? '';
   var bad = false;
   // Gợi ý khoản thu theo đợt thanh toán của báo giá (thiết kế và thi công)
   final stages = [...payPlan(pr, true), ...payPlan(pr, false)];
@@ -64,6 +124,37 @@ Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
                       lastDate: dateLast);
                   if (d != null) setS(() => date = d);
                 }),
+            if (photo.isNotEmpty)
+              Row(children: [
+                InkWell(
+                    onTap: () => showReceiptPhoto(c, photo),
+                    child: receiptThumb(photo, size: 64)),
+                const SizedBox(width: 12),
+                const Expanded(child: Text('Ảnh biên lai (bấm để xem)')),
+                IconButton(
+                    tooltip: 'Gỡ ảnh',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => setS(() => photo = '')),
+              ])
+            else
+              Wrap(spacing: 6, children: [
+                for (final s in const [
+                  (ImageSource.camera, 'Chụp ảnh biên lai', Icons.photo_camera),
+                  (ImageSource.gallery, 'Chọn ảnh', Icons.image),
+                ])
+                  ActionChip(
+                      avatar: Icon(s.$3, size: 18),
+                      label: Text(s.$2),
+                      onPressed: () async {
+                        try {
+                          final x = await ImagePicker().pickImage(
+                              source: s.$1, maxWidth: 2000, imageQuality: 90);
+                          if (x == null) return;
+                          final n = await saveReceiptPhoto(x.path);
+                          setS(() => photo = n);
+                        } catch (_) {}
+                      }),
+              ]),
           ]),
         ),
         actions: [
@@ -82,7 +173,8 @@ Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
                           : n.text.trim(),
                       pm(a.text),
                       date.millisecondsSinceEpoch,
-                      cat));
+                      cat,
+                      photo));
               },
               child: const Text('Lưu')),
         ],
@@ -153,6 +245,7 @@ class MoneySection extends StatelessWidget {
       final x = await ImagePicker()
           .pickImage(source: src, maxWidth: 2000, imageQuality: 90);
       if (x == null) return;
+      final photo = await saveReceiptPhoto(x.path);
       final text = await native.invokeMethod<String>('ocr', {'path': x.path});
       if (!context.mounted) return;
       final r = parseReceipt(text ?? '');
@@ -169,7 +262,10 @@ class MoneySection extends StatelessWidget {
           ],
         ),
       );
-      if (income == null || !context.mounted) return;
+      if (income == null || !context.mounted) {
+        await deleteReceiptPhoto(photo);
+        return;
+      }
       if (r.amount == 0) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
             content: Text('Không đọc được số tiền, hãy nhập tay')));
@@ -179,8 +275,13 @@ class MoneySection extends StatelessWidget {
           pr,
           income,
           Expense(r.note, r.amount,
-              (r.date ?? DateTime.now()).millisecondsSinceEpoch));
-      if (e == null) return;
+              (r.date ?? DateTime.now()).millisecondsSinceEpoch, 'Khác', photo));
+      if (e == null) {
+        await deleteReceiptPhoto(photo);
+        return;
+      }
+      // Gỡ ảnh trong hộp thoại thì xoá file, tránh tồn ảnh không ai dùng
+      if (e.photo != photo) await deleteReceiptPhoto(photo);
       final before = pr.budgetLevelOf(e.cat);
       (income ? pr.receipts : pr.expenses).add(e);
       changed();
@@ -216,6 +317,11 @@ class MoneySection extends StatelessWidget {
             onDismissed: (_) => removeWithUndo(context, list, i, changed),
             child: ListTile(
               contentPadding: EdgeInsets.zero,
+              leading: list[i].photo.isEmpty
+                  ? null
+                  : InkWell(
+                      onTap: () => showReceiptPhoto(context, list[i].photo),
+                      child: receiptThumb(list[i].photo)),
               title: Text(list[i].name),
               subtitle: Text(
                   '${dmyDate(DateTime.fromMillisecondsSinceEpoch(list[i].date))}'
