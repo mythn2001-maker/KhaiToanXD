@@ -12,6 +12,10 @@ def projectReposAllowed = false
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { name = 'CentralMirrorPlugins'; url = uri(mirrorUrl) }
+        // Bắt buộc giữ lại Plugin Portal: build nội bộ của Flutter (flutter_tools/gradle) không
+        // khai báo repo plugin nên dựa vào mặc định này; thêm repo khác mà thiếu dòng này sẽ làm
+        // mất mặc định và báo "Plugin org.gradle.kotlin.kotlin-dsl was not found".
+        gradlePluginPortal()
     }
     settings.dependencyResolutionManagement.repositories {
         maven { name = 'CentralMirror'; url = uri(mirrorUrl) }
