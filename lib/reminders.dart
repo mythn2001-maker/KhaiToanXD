@@ -1,3 +1,4 @@
+import 'contract.dart';
 import 'models.dart';
 
 class Reminder {
@@ -48,6 +49,21 @@ List<Reminder> planReminders(List<Project> projects, DateTime now,
       final days = today.difference(due).inDays;
       overdue(due, title,
           'Giai đoạn "${st.name}" trễ $days ngày so với kế hoạch (${st.pct.round()}%)');
+    }
+    // Đợt thanh toán có đặt hạn thu mà chưa thu đủ
+    for (final design in [true, false]) {
+      for (final st in payPlan(pr, design)) {
+        final due = st.dueDate;
+        if (due == null || st.done) continue;
+        final what =
+            'Thu đợt ${st.index + 1} ${design ? 'thiết kế' : 'thi công'} (${money(st.left)})';
+        around(due, title, what);
+        overdue(
+            due,
+            title,
+            'Đợt ${st.index + 1} ${design ? 'thiết kế' : 'thi công'} quá hạn thu '
+            '${today.difference(due).inDays} ngày, còn phải thu ${money(st.left)}');
+      }
     }
     final s = DateTime.tryParse(pr.start);
     if (s != null) around(_day(s), title, 'Khởi công');

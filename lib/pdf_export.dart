@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'config.dart';
+import 'contract.dart';
 import 'models.dart';
 import 'pdf_style.dart';
 import 'quote_terms.dart';
@@ -17,8 +18,49 @@ pw.MemoryImage? _loadLogo(String b64) {
   }
 }
 
+// Đo khối với chiều cao không giới hạn để biết đúng chiều cao thật. Khối quá cao so với
+// trang còn lại thì Inseparable đẩy nguyên khối sang trang mới, không cắt giữa chừng.
+class _FullHeight extends pw.SingleChildWidget {
+  _FullHeight(pw.Widget child) : super(child: child);
+
+  @override
+  void layout(pw.Context context, pw.BoxConstraints constraints,
+      {bool parentUsesSize = false}) {
+    child!.layout(
+        context,
+        pw.BoxConstraints(
+            minWidth: constraints.minWidth, maxWidth: constraints.maxWidth),
+        parentUsesSize: true);
+    box = PdfRect.fromPoints(
+        PdfPoint.zero, PdfPoint(child!.box!.width, child!.box!.height));
+  }
+
+  @override
+  void paint(pw.Context context) {
+    super.paint(context);
+    paintChild(context);
+  }
+}
+
+pw.Widget _keepTogether(List<pw.Widget> kids) => pw.Inseparable(
+    child: _FullHeight(pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        mainAxisSize: pw.MainAxisSize.min,
+        children: kids)));
+
+// Bảng/khối nào gom lại không cắt trang thì chắc chắn vừa một trang; nếu thư viện báo
+// lỗi (khối quá cao) thì dựng lại theo cách cũ để không bao giờ mất khả năng xuất PDF.
 Future<Uint8List> buildPdf(Project pr, Company co,
     {required bool design, PdfStyle? style}) async {
+  try {
+    return await _buildPdf(pr, co, design: design, style: style, keep: true);
+  } catch (_) {
+    return _buildPdf(pr, co, design: design, style: style, keep: false);
+  }
+}
+
+Future<Uint8List> _buildPdf(Project pr, Company co,
+    {required bool design, PdfStyle? style, required bool keep}) async {
   final st = style ?? pdfStyle;
   final pal = st.palette;
   final modern = st.modern;
@@ -93,6 +135,14 @@ Future<Uint8List> buildPdf(Project pr, Company co,
             if (co.phone.isNotEmpty)
               pw.Text('Điện thoại: ${co.phone}',
                   style: pw.TextStyle(fontSize: 10)),
+            if (co.taxId.isNotEmpty || co.email.isNotEmpty || co.website.isNotEmpty)
+              pw.Text(
+                  [
+                    if (co.taxId.isNotEmpty) 'MST: ${co.taxId}',
+                    if (co.email.isNotEmpty) 'Email: ${co.email}',
+                    if (co.website.isNotEmpty) co.website,
+                  ].join(' | '),
+                  style: pw.TextStyle(fontSize: 10)),
           ]),
         ),
       ]),
@@ -124,6 +174,19 @@ Future<Uint8List> buildPdf(Project pr, Company co,
         ]),
       );
 
+  // Gom các widget thành một khối không bị cắt giữa hai trang (khi keep và khối nhỏ)
+  List<pw.Widget> grp(List<pw.Widget> kids, {bool small = true}) =>
+      keep && small ? [_keepTogether(kids)] : kids;
+
+  pw.Widget sign(String title, String hint) => pw.Column(children: [
+        pw.Text(title, style: head),
+        pw.SizedBox(height: 2),
+        pw.Text(hint,
+            style: const pw.TextStyle(fontSize: 10, color: PdfColors.grey700)),
+      ]);
+
+  // Cột Ghi chú chỉ hiện khi có ít nhất một hạng mục có ghi chú kỹ thuật
+  final hasNote = list.any((e) => e.note.trim().isNotEmpty);
   final areaRows = [
     for (var i = 0; i < list.length; i++)
       [
@@ -132,13 +195,30 @@ Future<Uint8List> buildPdf(Project pr, Company co,
         list[i].dims,
         fmt(list[i].k),
         list[i].area.toStringAsFixed(2),
+        if (hasNote) list[i].note.trim(),
       ],
-    ['', 'Tổng diện tích', '', '', sumArea.toStringAsFixed(2)],
+    ['', 'Tổng diện tích', '', '', sumArea.toStringAsFixed(2), if (hasNote) ''],
   ];
 
   final List<List<String>> costRows;
   final double subtotal;
-  if (design) {
+  final useSvc = design && pr.activeServices.isNotEmpty;
+  if (useSvc) {
+    costRows = [
+      for (var i = 0; i < pr.activeServices.length; i++)
+        [
+          '${i + 1}',
+          pr.activeServices[i].name +
+              (pr.activeServices[i].scope.trim().isEmpty
+                  ? ''
+                  : '\n${pr.activeServices[i].scope.trim().split('\n').map((l) => '- ${l.trim()}').join('\n')}'),
+          '${fmt2(pr.activeServices[i].qtyOf(pr.designArea))} ${pr.activeServices[i].unit}',
+          group(pr.activeServices[i].price),
+          group(pr.activeServices[i].cost(pr.designArea)),
+        ],
+    ];
+    subtotal = pr.designCost;
+  } else if (design) {
     final body = pr.dtype.isEmpty
         ? ''
         : ' (${pr.dtype})\n${terms['in']!.split('\n').map((l) => '- $l').join('\n')}';
@@ -146,7 +226,6 @@ Future<Uint8List> buildPdf(Project pr, Company co,
       [
         '1',
         'Thiết kế$body',
-        'm²',
         sumArea.toStringAsFixed(2),
         group(pr.designPrice),
         group(pr.designCost)
@@ -176,6 +255,8 @@ Future<Uint8List> buildPdf(Project pr, Company co,
   var sec = 2;
   final tCmp = showCmp ? '${++sec}. So sánh các gói (chưa gồm phát sinh)' : '';
   final tScope = design ? '' : '${++sec}. Phạm vi công việc';
+  final mats = design ? <List<String>>[] : materialRows(pr);
+  final tMat = mats.isEmpty ? '' : '${++sec}. Vật tư cam kết (${pr.pack})';
   final tPay = '${++sec}. Đợt thanh toán';
   final pays = [
     for (final e in parsePayments(terms['pay']!))
@@ -246,9 +327,10 @@ Future<Uint8List> buildPdf(Project pr, Company co,
                     ])),
             ]),
       ),
-      heading('1. Diện tích'),
+      ...grp([
+        heading('1. Diện tích'),
       tbl(
-        ['STT', 'Hạng mục', 'Cách tính', 'Hệ số', 'Diện tích (m²)'],
+        ['STT', 'Hạng mục', 'Cách tính', 'Hệ số', 'Diện tích (m²)', if (hasNote) 'Ghi chú'],
         areaRows,
         cellAlignments: {
           0: pw.Alignment.center,
@@ -256,6 +338,7 @@ Future<Uint8List> buildPdf(Project pr, Company co,
           2: pw.Alignment.centerLeft,
           3: pw.Alignment.centerRight,
           4: pw.Alignment.centerRight,
+          if (hasNote) 5: pw.Alignment.centerLeft,
         },
         columnWidths: {
           0: const pw.FixedColumnWidth(32),
@@ -263,32 +346,39 @@ Future<Uint8List> buildPdf(Project pr, Company co,
           2: const pw.FlexColumnWidth(3),
           3: const pw.FlexColumnWidth(1),
           4: const pw.FlexColumnWidth(1.6),
+          if (hasNote) 5: const pw.FlexColumnWidth(2.6),
         },
       ),
-      heading('2. Chi phí'),
+      ], small: list.length <= 25),
+      ...grp([
+        heading('2. Chi phí'),
       tbl(
         design
-            ? ['STT', 'Nội dung công việc', 'Đơn vị', 'Số lượng', 'Đơn giá\n(đ/m²)', 'Thành tiền\n(đ)']
+            ? [
+                'STT',
+                'Nội dung công việc',
+                useSvc ? 'Khối lượng' : 'Diện tích\n(m²)',
+                useSvc ? 'Đơn giá\n(đ)' : 'Đơn giá\n(đ/m²)',
+                'Thành tiền\n(đ)'
+              ]
             : ['Hạng mục', 'Đơn giá', 'Thành tiền'],
         costRows,
         columnWidths: design
             ? {
                 0: const pw.FixedColumnWidth(30),
                 1: const pw.FlexColumnWidth(4),
-                2: const pw.FlexColumnWidth(1),
-                3: const pw.FlexColumnWidth(1.3),
-                4: const pw.FlexColumnWidth(1.4),
-                5: const pw.FlexColumnWidth(1.7),
+                2: const pw.FlexColumnWidth(1.4),
+                3: const pw.FlexColumnWidth(1.4),
+                4: const pw.FlexColumnWidth(1.8),
               }
             : null,
         cellAlignments: design
             ? {
                 0: pw.Alignment.center,
                 1: pw.Alignment.centerLeft,
-                2: pw.Alignment.center,
+                2: pw.Alignment.centerRight,
                 3: pw.Alignment.centerRight,
                 4: pw.Alignment.centerRight,
-                5: pw.Alignment.centerRight,
               }
             : {
                 0: pw.Alignment.centerLeft,
@@ -296,6 +386,7 @@ Future<Uint8List> buildPdf(Project pr, Company co,
                 2: pw.Alignment.centerRight,
               },
       ),
+      ], small: pr.extras.length <= 15),
       pw.SizedBox(height: 12),
       if (t.discount > 0 || t.vat > 0)
         pw.Align(
@@ -330,7 +421,7 @@ Future<Uint8List> buildPdf(Project pr, Company co,
         child: pw.Text('Bằng chữ: ${moneyWords(total)}.',
             style: pw.TextStyle(fontSize: 10)),
       ),
-      if (showCmp) ...[
+      if (showCmp) ...grp([
         heading(tCmp),
         tbl(
           ['Gói', 'Đơn giá/m²', 'Thành tiền'],
@@ -348,33 +439,58 @@ Future<Uint8List> buildPdf(Project pr, Company co,
               }()
           ],
         ),
-      ],
+      ]),
       if (!design) ...[
         heading(tScope),
         if (pr.pack.isNotEmpty) pw.Text('Bao gồm: ${terms['in']}'),
         pw.Text('Không bao gồm: ${terms['out']}'),
       ],
-      if (pays.isNotEmpty) ...[
-        heading(tPay),
-        tbl(
-          ['Đợt', 'Tỷ lệ', 'Số tiền'],
-          [
-            for (var i = 0; i < pays.length; i++)
-              [pays[i].key, '${fmt(pays[i].value)}%', money(amts[i])]
-          ],
-        ),
-      ],
-      if (pr.note.isNotEmpty) pw.Text('Ghi chú: ${pr.note}'),
-      pw.SizedBox(height: 16),
-      pw.Text(
-          'Báo giá có hiệu lực ${terms['days']} ngày kể từ ngày lập'
-          '${days == null ? '' : ' (đến ${dmyDate(issued.add(Duration(days: days)))})'}.'),
-      pw.SizedBox(height: 24),
-      pw.Row(mainAxisAlignment: pw.MainAxisAlignment.spaceAround, children: [
-        pw.Text('KHÁCH HÀNG', style: head),
-        pw.Text('ĐẠI DIỆN CÔNG TY', style: head),
-      ]),
-      pw.SizedBox(height: 60),
+      if (mats.isNotEmpty)
+        ...grp([
+          heading(tMat),
+          tbl(
+            materialHeader,
+            mats,
+            cellAlignments: {
+              0: pw.Alignment.center,
+              1: pw.Alignment.centerLeft,
+              2: pw.Alignment.centerLeft,
+            },
+            columnWidths: {
+              0: const pw.FixedColumnWidth(32),
+              1: const pw.FlexColumnWidth(3),
+              2: const pw.FlexColumnWidth(3),
+            },
+          ),
+        ], small: mats.length <= 15),
+      // Đợt thanh toán, hiệu lực và chữ ký luôn đi cùng nhau: không đủ chỗ thì cả khối
+      // sang trang mới; phần ký tên luôn chừa khoảng trống để ký tay và đóng dấu
+      ...grp([
+        if (pays.isNotEmpty) ...[
+          heading(tPay),
+          tbl(
+            ['Đợt', 'Tỷ lệ', 'Số tiền'],
+            [
+              for (var i = 0; i < pays.length; i++)
+                [pays[i].key, '${fmt(pays[i].value)}%', money(amts[i])]
+            ],
+          ),
+        ],
+        if (pr.note.isNotEmpty) pw.Text('Ghi chú: ${pr.note}'),
+        pw.SizedBox(height: 16),
+        pw.Text(
+            'Báo giá có hiệu lực ${terms['days']} ngày kể từ ngày lập'
+            '${days == null ? '' : ' (đến ${dmyDate(issued.add(Duration(days: days)))})'}.'),
+        pw.SizedBox(height: 20),
+        pw.Row(
+            mainAxisAlignment: pw.MainAxisAlignment.spaceAround,
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              sign('KHÁCH HÀNG', '(Ký và ghi rõ họ tên)'),
+              sign('ĐẠI DIỆN CÔNG TY', '(Ký, ghi rõ họ tên & đóng dấu)'),
+            ]),
+        pw.SizedBox(height: 90),
+      ], small: pays.length <= 8 && pr.note.length <= 600),
     ],
   ));
 

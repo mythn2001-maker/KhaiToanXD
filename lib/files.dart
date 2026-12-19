@@ -13,6 +13,55 @@ String fileName(String base, String ext) {
   return '$s.$ext';
 }
 
+const _viLetters = {
+  'a': 'àáạảãâầấậẩẫăằắặẳẵ',
+  'e': 'èéẹẻẽêềếệểễ',
+  'i': 'ìíịỉĩ',
+  'o': 'òóọỏõôồốộổỗơờớợởỡ',
+  'u': 'ùúụủũưừứựửữ',
+  'y': 'ỳýỵỷỹ',
+  'd': 'đ',
+  'A': 'ÀÁẠẢÃÂẦẤẬẨẪĂẰẮẶẲẴ',
+  'E': 'ÈÉẸẺẼÊỀẾỆỂỄ',
+  'I': 'ÌÍỊỈĨ',
+  'O': 'ÒÓỌỎÕÔỒỐỘỔỖƠỜỚỢỞỠ',
+  'U': 'ÙÚỤỦŨƯỪỨỰỬỮ',
+  'Y': 'ỲÝỴỶỸ',
+  'D': 'Đ',
+};
+
+String _stripAccents(String s) {
+  final map = <int, String>{
+    for (final e in _viLetters.entries)
+      for (final r in e.value.runes) r: e.key
+  };
+  final b = StringBuffer();
+  for (final r in s.runes) {
+    if (r >= 0x300 && r <= 0x36F) continue; // dấu rời (chuỗi NFD)
+    b.write(map[r] ?? String.fromCharCode(r));
+  }
+  return b.toString();
+}
+
+// Tên file để chia sẻ qua Zalo và các app chat: chỉ chữ không dấu, số và dấu gạch dưới
+// (như "Huong_dan_su_dung_Khai_toan_XD.pdf"). Tên có dấu, khoảng trắng, dấu chấm... làm
+// Zalo tự thêm chuỗi mã ngẫu nhiên vào đầu tên file.
+String shareFileName(String base, String ext) {
+  var s = _stripAccents(base)
+      .replaceAll(RegExp(r'[^A-Za-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+  if (s.length > 70) s = s.substring(0, 70).replaceAll(RegExp(r'_+$'), '');
+  if (s.isEmpty) s = 'file';
+  return '$s.$ext';
+}
+
+// Đổi tên có đuôi (vd "Báo giá thiết kế - A.pdf") sang tên an toàn để chia sẻ
+String shareNameOf(String name) {
+  final i = name.lastIndexOf('.');
+  if (i <= 0 || i == name.length - 1) return shareFileName(name, 'bin');
+  return shareFileName(name.substring(0, i), name.substring(i + 1));
+}
+
 // Hỏi người dùng: lưu vào máy hay chia sẻ
 Future<void> saveOrShare(
     BuildContext context, List<int> bytes, String name, String mime) async {
@@ -34,16 +83,18 @@ Future<void> saveOrShare(
   if (save == null) return;
   try {
     // Ghi file thật đúng tên để app nhận (Zalo...) không đổi thành mã ngẫu nhiên
+    // Lưu vào máy giữ nguyên tên có dấu; chia sẻ dùng tên không dấu để Zalo không đổi tên
+    final outName = save ? name : shareNameOf(name);
     final dir = Directory('${(await getTemporaryDirectory()).path}/out');
     await dir.create(recursive: true);
-    final f = await File('${dir.path}/$name').writeAsBytes(bytes);
+    final f = await File('${dir.path}/$outName').writeAsBytes(bytes);
     if (!save) {
       // Chia sẻ qua thư mục Tải xuống để app nhận đọc đúng tên file
       final done = await native.invokeMethod<bool>(
-          'share', {'path': f.path, 'name': name, 'mime': mime});
+          'share', {'path': f.path, 'name': outName, 'mime': mime});
       if (done == true) return;
-      await SharePlus.instance
-          .share(ShareParams(files: [XFile(f.path, mimeType: mime)]));
+      await SharePlus.instance.share(
+          ShareParams(files: [XFile(f.path, mimeType: mime, name: outName)]));
       return;
     }
     final ok = await native.invokeMethod<bool>(

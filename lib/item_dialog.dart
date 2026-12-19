@@ -27,6 +27,7 @@ Future<Item?> showItemDialog(BuildContext context, [Item? init]) {
   final b = TextEditingController();
   final c = TextEditingController();
   final poly = TextEditingController(text: it?.poly ?? '');
+  final note = TextEditingController(text: it?.note ?? '');
   var type = it?.type ?? 'rect';
   if (it != null && it.type != 'poly') {
     String g(int i) => i < it.v.length && it.v[i] != 0 ? fmt(it.v[i]) : '';
@@ -126,6 +127,7 @@ Future<Item?> showItemDialog(BuildContext context, [Item? init]) {
               ]),
               ...inputs(),
               field(k, 'Hệ số', number: true, onChanged: ch),
+              field(note, 'Ghi chú kỹ thuật (in ở cột Ghi chú của báo giá)'),
               Padding(
                 padding: const EdgeInsets.only(top: 12),
                 child: Text('Diện tích: ${area.toStringAsFixed(2)} m²',
@@ -154,7 +156,8 @@ Future<Item?> showItemDialog(BuildContext context, [Item? init]) {
                       type,
                       vals().sublist(0, shapeCount[type]!),
                       p(k.text),
-                      type == 'poly' ? poly.text.trim() : '')),
+                      type == 'poly' ? poly.text.trim() : '')
+                    ..note = note.text.trim()),
               child: const Text('Lưu')),
         ],
       );

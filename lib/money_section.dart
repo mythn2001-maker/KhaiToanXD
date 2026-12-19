@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'files.dart';
 import 'receipt.dart';
 import 'config.dart';
+import 'contract.dart';
 import 'models.dart';
 import 'ui.dart';
 
@@ -18,8 +19,8 @@ Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
       : DateTime.fromMillisecondsSinceEpoch(init.date);
   var cat = init?.cat ?? 'Khác';
   var bad = false;
-  final pays = cfg.payments;
-  final amts = splitPayments(pr.buildPayable, [for (final e in pays) e.value]);
+  // Gợi ý khoản thu theo đợt thanh toán của báo giá (thiết kế và thi công)
+  final stages = [...payPlan(pr, true), ...payPlan(pr, false)];
   return showDialog<Expense>(
     context: context,
     builder: (c) => StatefulBuilder(
@@ -29,12 +30,14 @@ Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Wrap(spacing: 6, children: [
               if (income)
-                for (var i = 0; i < pays.length; i++)
+                for (final st in stages)
                   ActionChip(
-                      label: Text(pays[i].key),
+                      label: Text(
+                          '${st.key.startsWith('TK') ? 'TK' : 'TC'} đợt ${st.index + 1}'),
                       onPressed: () {
-                        n.text = pays[i].key;
-                        a.text = group(amts[i]);
+                        n.text = st.name;
+                        a.text = group(st.left > 0 ? st.left : st.amount);
+                        setS(() => cat = st.key);
                       })
               else
                 for (final k in cats)
@@ -236,6 +239,8 @@ class MoneySection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final got = pr.receipts.fold(0.0, (a, e) => a + e.amount);
+    final gotBuild = paidTotal(pr, false);
+    final gotDesign = paidTotal(pr, true);
     final cash = got - pr.spent;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       sectionTitle(context, 'Dòng tiền',
@@ -265,8 +270,11 @@ class MoneySection extends StatelessWidget {
           padding: const EdgeInsets.all(16),
           child: Column(children: [
             moneyRow('Giá trị thi công', money(pr.buildPayable)),
-            moneyRow('Đã thu', money(got)),
-            moneyRow('Còn phải thu', money(pr.buildPayable - got)),
+            moneyRow('Đã thu', money(gotBuild)),
+            moneyRow('Còn phải thu', money(receivableOf(pr, false))),
+            if (gotDesign > 0 || pr.designPayable > 0)
+              moneyRow('Thiết kế: đã thu / giá trị',
+                  '${money(gotDesign)} / ${money(pr.designPayable)}'),
             moneyRow('Đã chi', money(pr.spent)),
             for (final k in cats)
               if (pr.expenses.any((e) => e.cat == k) || (pr.budget[k] ?? 0) > 0)

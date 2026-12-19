@@ -21,6 +21,9 @@ import 'store.dart';
 import 'notifier.dart';
 import 'reminders.dart';
 import 'version.dart';
+import 'contract.dart' show overdueAmount;
+import 'contract_screen.dart';
+import 'numbering.dart' as numbering;
 
 void main() => runApp(const App());
 
@@ -66,6 +69,7 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    numbering.allProjects = () => projects; // dò số báo giá, hợp đồng đã dùng
     _load();
   }
 
@@ -118,6 +122,10 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     } catch (e) {
       _msg('Không lưu được bản trước cập nhật: $e');
     }
+    try {
+      await st.writeAtomic(
+          'meta.json', '{"schema":$schemaVersion,"app":"$appVersion"}');
+    } catch (_) {}
 
     var skipped = 0;
     var fromBackup = false;
@@ -494,6 +502,8 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     c.updated = DateTime.now().millisecondsSinceEpoch;
     c.dsnap = {};
     c.bsnap = {};
+    c.dcon = {};
+    c.bcon = {};
     c.receipts.clear();
     c.expenses.clear();
     c.logs.clear();
@@ -634,6 +644,21 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
                     _sum('Thi công', pr.buildPayable, brand),
                   ]),
                 ),
+                if (pr.designPayable + pr.buildPayable > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                          'Đã thu ${money(pr.received)} · Còn phải thu ${money(pr.receivable)}'
+                          '${overdueAmount(pr, DateTime.now()) > 0 ? ' · Quá hạn ${money(overdueAmount(pr, DateTime.now()))}' : ''}',
+                          style: TextStyle(
+                              fontSize: 12.5,
+                              color: overdueAmount(pr, DateTime.now()) > 0
+                                  ? Colors.red.shade700
+                                  : null)),
+                    ),
+                  ),
               ]),
             ),
             const SizedBox(height: 10),
@@ -648,6 +673,9 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
                 const SizedBox(width: 8),
                 _btn(Icons.assignment, 'Quản lý',
                     () => _go(ManageScreen(project: pr, onSave: _save))),
+                const SizedBox(width: 8),
+                _btn(Icons.description, 'Hợp đồng', () => _go(ContractScreen(
+                    project: pr, company: company, onSave: _save))),
               ]),
             ),
           ]),

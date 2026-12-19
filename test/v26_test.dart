@@ -20,7 +20,7 @@ void main() {
     expect(t['no'], no);
     expect(t['date'], '2026-12-18');
     expect(t['days'], '30');
-    expect(parsePayments(t['pay']!).length, 5);
+    expect(parsePayments(t['pay']!).length, 6);
     // chưa chốt thì lấy theo hiện tại
     expect(termsOf(pr, true, d2)['date'], '2027-03-05');
   });

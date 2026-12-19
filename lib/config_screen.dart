@@ -109,6 +109,114 @@ class _ConfigState extends State<ConfigScreen> {
     setState(() => gen++);
   }
 
+  // ── Bộ cấu hình: lưu nhiều bộ hệ số, đơn giá, nội dung (ví dụ nhà phố, biệt thự) và đổi nhanh ──
+  Future<String?> _askName(String title, [String init = '']) async {
+    final c = TextEditingController(text: init);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text(title),
+        content: field(c, 'Tên bộ cấu hình (ví dụ: Nhà phố)'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    final n = c.text.trim();
+    return ok == true && n.isNotEmpty ? n : null;
+  }
+
+  Future<void> _saveProfile() async {
+    final n = await _askName('Lưu cấu hình hiện tại thành bộ mới');
+    if (n == null) return;
+    cfg.saveProfile(n);
+    onSave();
+    setState(() {});
+  }
+
+  Future<void> _useProfile(String name) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: Text('Dùng bộ "$name"?'),
+        content: const Text(
+            'Hệ số, đơn giá và nội dung PDF hiện tại sẽ được thay bằng bộ này. '
+            'Nếu chưa lưu cấu hình hiện tại thành bộ, các chỗ bạn đã sửa sẽ mất. '
+            'Báo giá và hợp đồng đã chốt không bị ảnh hưởng.'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false), child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true), child: const Text('Dùng')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    cfg.applyProfile(name);
+    onSave();
+    setState(() => gen++);
+  }
+
+  void _overwriteProfile(String name) {
+    cfg.saveProfile(name);
+    onSave();
+    setState(() {});
+    final sm = ScaffoldMessenger.of(context);
+    sm.clearSnackBars();
+    sm.showSnackBar(SnackBar(content: Text('Đã cập nhật bộ "$name" theo cấu hình hiện tại')));
+  }
+
+  void _deleteProfile(String name) {
+    final v = cfg.profiles.remove(name);
+    onSave();
+    setState(() {});
+    final sm = ScaffoldMessenger.of(context);
+    sm.clearSnackBars();
+    sm.showSnackBar(SnackBar(
+      content: Text('Đã xoá bộ "$name"'),
+      action: SnackBarAction(
+          label: 'Hoàn tác',
+          onPressed: () {
+            if (v != null) cfg.profiles[name] = v;
+            onSave();
+            if (mounted) setState(() {});
+          }),
+    ));
+  }
+
+  Widget _profiles() => SizedBox(
+      width: double.infinity,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        sectionTitle(context, 'Bộ cấu hình',
+            action: TextButton.icon(
+                icon: const Icon(Icons.bookmark_add_outlined),
+                label: const Text('Lưu thành bộ'),
+                onPressed: _saveProfile)),
+        if (cfg.profiles.isEmpty)
+          const Text(
+              'Lưu cấu hình hiện tại thành một bộ (ví dụ Nhà phố, Biệt thự) để đổi nhanh giữa các bộ hệ số, đơn giá và nội dung PDF.',
+              style: TextStyle(fontSize: 13)),
+        for (final n in cfg.profiles.keys.toList())
+          Card(
+            child: ListTile(
+              title: Text(n),
+              onTap: () => _useProfile(n),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                    tooltip: 'Cập nhật bộ này theo cấu hình hiện tại',
+                    icon: const Icon(Icons.save_as_outlined),
+                    onPressed: () => _overwriteProfile(n)),
+                IconButton(
+                    tooltip: 'Xoá bộ',
+                    icon: const Icon(Icons.delete_outline),
+                    onPressed: () => _deleteProfile(n)),
+              ]),
+            ),
+          ),
+      ]));
+
   @override
   Widget build(BuildContext context) => Scaffold(
         appBar: AppBar(title: const Text('Hệ số và đơn giá'), actions: [
@@ -120,6 +228,7 @@ class _ConfigState extends State<ConfigScreen> {
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
+            _profiles(),
             sectionTitle(context, 'Đơn giá 3 gói (đ/m²)'),
             for (final k in cfg.packs.keys) _num(cfg.packs, k, money: true),
             sectionTitle(context, 'Mức hoàn thiện, cộng vào trọn gói (đ/m²)'),

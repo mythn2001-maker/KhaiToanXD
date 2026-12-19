@@ -6,6 +6,7 @@ import 'ui.dart';
 import 'item_dialog.dart';
 import 'quick_dialog.dart';
 import 'preview_screen.dart';
+import 'design_services_screen.dart';
 
 class QuoteScreen extends StatefulWidget {
   final Project project;
@@ -119,6 +120,15 @@ class _QuoteState extends State<QuoteScreen> {
     }
   }
 
+  Future<void> _services() async {
+    await Navigator.push(
+        context,
+        MaterialPageRoute(
+            builder: (_) =>
+                DesignServicesScreen(project: pr, onSave: widget.onSave)));
+    if (mounted) setState(() {});
+  }
+
   Future<void> _preview() async {
     await Navigator.push(
         context,
@@ -196,29 +206,52 @@ class _QuoteState extends State<QuoteScreen> {
           const Padding(
               padding: EdgeInsets.all(8),
               child: Text('Chưa có hạng mục. Bấm "Thêm" để nhập.')),
-        for (var i = 0; i < items.length; i++)
-          Dismissible(
+        if (items.length > 1)
+          const Padding(
+              padding: EdgeInsets.only(bottom: 4),
+              child: Text('Nhấn giữ một dòng rồi kéo lên/xuống để sắp xếp thứ tự.',
+                  style: TextStyle(fontSize: 12, color: Colors.black54))),
+        // Nhấn giữ để kéo đổi thứ tự; vuốt ngang để xoá (có hoàn tác)
+        ReorderableListView.builder(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          buildDefaultDragHandles: false,
+          itemCount: items.length,
+          onReorder: (from, to) {
+            reorderList(items, from, to);
+            _changed();
+          },
+          proxyDecorator: (child, index, animation) => Material(
+              elevation: 6,
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(10),
+              child: child),
+          itemBuilder: (context, i) => ReorderableDelayedDragStartListener(
             key: ObjectKey(items[i]),
-            background: Container(color: Colors.red.shade200),
-            onDismissed: (_) {
-              removeWithUndo(context, items, i, _changed);
-            },
-            child: ListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(items[i].name),
-              subtitle:
-                  Text('${items[i].dims} × hệ số ${fmt(items[i].k)}'),
-              trailing: Text('${items[i].area.toStringAsFixed(2)} m²',
-                  style: const TextStyle(fontWeight: FontWeight.bold)),
-              onTap: () async {
-                final r = await showItemDialog(context, items[i]);
-                if (r != null) {
-                  items[i] = r;
-                  _changed();
-                }
+            index: i,
+            child: Dismissible(
+              key: ValueKey('del-${identityHashCode(items[i])}'),
+              background: Container(color: Colors.red.shade200),
+              onDismissed: (_) {
+                removeWithUndo(context, items, i, _changed);
               },
+              child: ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: Text(items[i].name),
+                subtitle: Text('${items[i].dims} × hệ số ${fmt(items[i].k)}'),
+                trailing: Text('${items[i].area.toStringAsFixed(2)} m²',
+                    style: const TextStyle(fontWeight: FontWeight.bold)),
+                onTap: () async {
+                  final r = await showItemDialog(context, items[i]);
+                  if (r != null) {
+                    items[i] = r;
+                    _changed();
+                  }
+                },
+              ),
             ),
           ),
+        ),
         ]),
         if (design)
           panel([
@@ -250,6 +283,17 @@ class _QuoteState extends State<QuoteScreen> {
                     onSelected: (_) => _pick(pr.pack, k)),
             ]),
         ]),
+        if (design)
+          panel([
+            sectionTitle(context, 'Dịch vụ thiết kế',
+                action: TextButton.icon(
+                    icon: const Icon(Icons.tune),
+                    label: Text(pr.dsvc.isEmpty ? 'Thiết lập' : 'Sửa'),
+                    onPressed: _services)),
+            Text(pr.activeServices.isEmpty
+                ? 'Đang tính một dòng: tổng diện tích × đơn giá. Thiết lập để chia nhiều dòng (kiến trúc, nội thất, cảnh quan, hồ sơ xin phép).'
+                : '${pr.activeServices.length} dịch vụ đang bật · ${money(pr.designCost)}. Đơn giá m² bên dưới không dùng khi có dịch vụ.'),
+          ]),
         panel([
         sectionTitle(context,
             design ? 'Đơn giá thiết kế (đ/m²)' : 'Đơn giá thi công (đ/m²)'),

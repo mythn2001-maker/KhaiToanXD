@@ -43,6 +43,78 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
 
 ## Lịch sử phiên bản
 
+### v3.4.0
+- **Logo trong bản Word**: logo công ty (PNG hoặc JPEG) hiện ở đầu hợp đồng .docx, bên trái tên công ty, tự co vừa khung 3,5 × 1,6 cm và giữ tỷ lệ.
+  Định dạng khác (ví dụ WebP) hoặc ảnh lỗi thì bỏ qua logo, vẫn in tên công ty.
+- **Hạn thu gắn với giai đoạn tiến độ**: bấm biểu tượng lịch của đợt thanh toán, chọn "Gắn với giai đoạn tiến độ". Hạn thu là ngày kết thúc của giai đoạn đó
+  và tự đổi khi bạn dời giai đoạn trong màn hình Tiến độ. Nhắc việc, cảnh báo quá hạn và dòng "Quá hạn" ở thẻ công trình đều đi theo hạn này.
+  Liên kết theo tên giai đoạn: đổi tên hoặc xoá giai đoạn thì liên kết hết tác dụng (đợt vẫn ghi tên giai đoạn cũ để bạn gắn lại).
+  Giai đoạn chưa có ngày thì dùng ngày nhập tay nếu có. Chọn ngày cụ thể sẽ bỏ liên kết; "Bỏ hạn thu" hoặc nhấn giữ xoá cả hai.
+- Dữ liệu: thêm trường `plink` trong công trình. Dữ liệu v3.3 đọc bình thường. Test mới: `test/v34_test.dart`.
+
+### v3.3.0
+- **Xuất hợp đồng ra Word (.docx)**: ở màn hình Xem hợp đồng, bấm biểu tượng tài liệu cạnh nút chia sẻ để xuất file Word chỉnh sửa tiếp.
+  Nội dung giống hệt bản PDF (các bên, các Điều, bảng giá trị, đợt thanh toán, chữ ký, Phụ lục 01), font Times New Roman 12, khổ A4, số trang ở chân trang,
+  màu tiêu đề theo màu PDF đang chọn. Xuất lần đầu cũng chốt số và ngày hợp đồng như khi xuất PDF. Chưa có logo trong bản Word.
+  Không dùng thư viện ngoài: `lib/docx_export.dart` dựng các phần XML, `lib/zip_lite.dart` ghi zip.
+- **Tách mã nguồn**: `models.dart` từ 639 xuống 243 dòng, chỉ còn `Project`. Phần còn lại ra các file riêng, `models.dart` vẫn xuất lại nên các nơi dùng không đổi import:
+  `format.dart` (định dạng tiền, ngày, số tiền bằng chữ, chia đợt), `area_calc.dart` (tính diện tích), `quote_calc.dart` (chiết khấu, VAT),
+  `records.dart` (hạng mục, dịch vụ thiết kế, giai đoạn, khoản thu chi), `company.dart`, `workers.dart`, `json_util.dart` (đọc JSON an toàn, dùng nội bộ).
+- Hành vi không đổi: toàn bộ test cũ (v2.6 đến v3.2) vẫn đạt sau khi tách. Test mới: `test/v33_test.dart`.
+
+### v3.2.0
+- **Nhắc đợt thanh toán đến hạn**: ở màn hình Hợp đồng, mỗi đợt có biểu tượng lịch để đặt hạn thu (nhấn giữ để xoá hạn).
+  Khi bật Nhắc việc, app nhắc trước 1 ngày và đúng ngày hạn, và nhắc một lần khi đã quá hạn mà chưa thu đủ. Thu đủ đợt nào thì hết nhắc đợt đó.
+  Thẻ công trình ở màn hình chính hiện "Quá hạn" màu đỏ kèm số tiền. Hạn lưu theo từng công trình, đổi số đợt thì hạn của đợt không còn bị bỏ.
+- **Số văn bản theo mẫu**: bốn khoá "Mẫu số báo giá thiết kế", "Mẫu số báo giá thi công", "Mẫu số hợp đồng thiết kế", "Mẫu số hợp đồng thi công" trong "Nội dung PDF".
+  Biến: `{n}` số thứ tự (`{n2}`, `{n3}` thêm số 0), `{yyyy}` `{yy}` `{mm}` `{dd}`, `{id}`. Ví dụ `{n2}/{yyyy}/BG-TK` cho 01/2026/BG-TK.
+  Số thứ tự lấy số lớn nhất đã dùng trong các công trình rồi cộng 1 (không có bộ đếm riêng nên không lệch khi khôi phục bản sao lưu).
+  Mẫu có năm hoặc tháng thì số tự bắt đầu lại khi sang năm hoặc tháng mới. Mặc định giữ đúng dạng số cũ (`TK-261219-ab12`). Số đã chốt không đổi khi đổi mẫu.
+- **Bộ cấu hình**: ở màn hình Hệ số và đơn giá, lưu cấu hình hiện tại thành bộ có tên (Nhà phố, Biệt thự...), bấm vào bộ để dùng, có nút cập nhật và xoá (có hoàn tác).
+  Dùng bộ nào thì thay hệ số, đơn giá, nội dung PDF bằng bộ đó; báo giá và hợp đồng đã chốt không đổi. "Khôi phục mặc định" không xoá các bộ đã lưu.
+  Các bộ nằm trong `config.json` nên đi cùng sao lưu.
+- Test: `test/v32_test.dart`.
+
+### v3.1.0
+- **Dịch vụ thiết kế nhiều dòng**: báo giá thiết kế vào mục "Dịch vụ thiết kế" để chia thành các dòng (kiến trúc, nội thất, cảnh quan, hồ sơ xin phép...).
+  Mỗi dòng có phạm vi công việc, đơn vị (m² hoặc Gói), khối lượng và đơn giá riêng, bật tắt được. Có bộ dịch vụ mẫu để bắt đầu.
+  Khối lượng để trống với đơn vị m² thì lấy theo tổng diện tích thiết kế. Chưa có dịch vụ nào đang bật thì tính như cũ (tổng diện tích × đơn giá).
+  PDF báo giá, hợp đồng thiết kế (Điều 1 và bảng giá trị) đều theo các dòng này.
+- **Ghi chú kỹ thuật cho hạng mục diện tích**: PDF báo giá tự thêm cột Ghi chú khi có ít nhất một hạng mục có ghi chú.
+- **Bảng vật tư cam kết theo gói**: khoá "Vật tư - <tên gói>" trong "Nội dung PDF", mỗi dòng "Hạng mục;Thương hiệu hoặc quy cách".
+  Gói có bảng thì báo giá thi công in mục "Vật tư cam kết" và hợp đồng thi công có "Phụ lục 01" (sang trang mới sau chữ ký).
+  Mặc định có sẵn tên hạng mục, cột thương hiệu ghi "Theo thỏa thuận" để bạn thay bằng thương hiệu thật.
+- Dữ liệu v3.0 đọc bình thường, trường mới (`nt`, `dsvc`) để trống. Test: `test/v31_test.dart`.
+
+### v3.0.0
+- **Hợp đồng** (nút "Hợp đồng" ở mỗi công trình, hai tab Thiết kế và Thi công): hợp đồng tự sinh từ báo giá đã chốt.
+  Giá trị, VAT, chiết khấu, số tiền bằng chữ, đợt thanh toán và nội dung gói lấy từ báo giá nên hai văn bản luôn khớp nhau.
+  Xuất PDF A4 (quốc hiệu, các bên, các Điều tự đánh số, bảng giá trị, chữ ký), dùng chung kiểu và màu PDF đã chọn.
+  Thiếu thông tin thì in dấu chấm để điền tay; màn hình nhắc các mục còn thiếu.
+- **Hợp đồng thiết kế** không còn mục bàn giao file hồ sơ và giám sát tác giả.
+- **Đợt thanh toán sửa theo từng công trình**, đổi ở màn hình Hợp đồng là báo giá và hợp đồng cùng đổi (lưu trong bản chốt báo giá).
+  Mặc định thiết kế 2 đợt 50/50; thi công 6 đợt 15/15/25/25/15/5. Cấu hình cũ còn đúng 5 đợt mặc định của v2.x tự chuyển sang 6 đợt.
+- **Theo dõi thu tiền theo đợt**: chạm một đợt để ghi tiền đã thu (có thu một phần). Khoản thu gắn mã đợt (`TK:n`, `TC:n`) trong trường `cat`;
+  khoản thu cũ chưa gắn đợt tính vào thi công. Thẻ công trình ở màn hình chính hiện "Đã thu / Còn phải thu".
+- **Thông tin công ty** thêm MST, email, website, người đại diện, chức vụ, ngân hàng, số tài khoản (MST, email, website cũng in ở đầu PDF báo giá).
+  **Công trình** thêm CCCD/MST, ngày và nơi cấp, địa chỉ thường trú, email, loại công trình, quy mô, số giấy phép.
+- **Bảo hành** mặc định: kết cấu 60 tháng, chống thấm và hoàn thiện 12 tháng. Thời gian thiết kế 35 ngày, thi công 150 ngày. Sửa được ở "Nội dung PDF".
+- Điều khoản căn cứ pháp lý và điều khoản chung (phạt vi phạm, tranh chấp) nằm trong "Nội dung PDF", mỗi dòng một mục, sửa được.
+  Nên nhờ luật sư rà soát trước khi dùng cho hợp đồng thật.
+- Dữ liệu: ghi thêm `meta.json` (`schema` = 3). Dữ liệu v2.x đọc bình thường, các trường mới để trống.
+- Logic hợp đồng nằm trong `lib/contract.dart` (không phụ thuộc giao diện), có test ở `test/v30_test.dart`.
+
+### v2.9.0
+- **Icon/logo mới**: bộ icon launcher (`android_res/mipmap-*`) tạo lại từ `branding/logo_1024.png` (nền cam, ngôi nhà và dấu tích).
+  Icon thích ứng (Android 8+) gồm lớp nền `ic_launcher_background.png` và lớp hình `ic_launcher_foreground.png`; bản cũ màu xanh bị thay hết.
+- **Sắp xếp hạng mục diện tích**: nhấn giữ một dòng rồi kéo lên/xuống (cả báo giá thiết kế và thi công). Thứ tự được lưu và dùng cho PDF, Excel.
+- **PDF báo giá thiết kế**: gộp hai cột Đơn vị và Số lượng thành một cột "Diện tích (m²)".
+- **PDF không bị cắt giữa trang**: mục Diện tích, Chi phí, So sánh gói và khối cuối (Đợt thanh toán, ghi chú, hiệu lực, chữ ký) được giữ nguyên khối;
+  không đủ chỗ thì cả khối sang trang mới. Phần ký tên luôn có khoảng trống để ký và đóng dấu. Nếu thư viện không dựng được kiểu này thì tự dùng cách cũ.
+- **Chữ ký**: thêm "(Ký và ghi rõ họ tên)" dưới KHÁCH HÀNG và "(Ký, ghi rõ họ tên & đóng dấu)" dưới ĐẠI DIỆN CÔNG TY.
+- **Tên file chia sẻ Zalo**: khi chọn Chia sẻ, tên file không dấu, chỉ gồm chữ, số, gạch dưới (ví dụ `Bao_gia_thiet_ke_Nha_pho_Mr_Hung.pdf`)
+  để Zalo không thêm chuỗi mã vào đầu tên. "Lưu file vào máy" vẫn giữ tên có dấu.
+
 ### v2.7.2
 - Workflow: kiểm tra khóa ký ngay sau khi chép khóa (trước bước Build APK), in rõ nguồn khóa (Secrets hay repo),
   vân tay cần có và vân tay thực tế; bước kiểm tra APK cũng in cả hai để dễ tìm nguyên nhân. Gradle được trỏ cố định

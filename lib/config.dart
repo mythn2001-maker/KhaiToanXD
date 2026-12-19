@@ -1,3 +1,53 @@
+import 'dart:convert';
+// 6 đợt thanh toán thi công mặc định
+const _payBuild = 'Ngay sau khi ký hợp đồng thi công;15\n'
+    'Sau khi hoàn thành thi công phần móng;15\n'
+    'Chia đều theo tiến độ đổ bê tông các sàn lầu và mái;25\n'
+    'Hoàn thành xây tô tường bao, tường ngăn và chống thấm;25\n'
+    'Hoàn thành ốp lát, sơn nước, lắp đặt thiết bị hoàn thiện;15\n'
+    'Nghiệm thu, bàn giao công trình đưa vào sử dụng;5';
+
+// Mặc định cũ (5 đợt) của bản v2.x: gặp đúng chuỗi này thì đổi sang mặc định mới
+const _payBuildOld =
+    'Ký hợp đồng;20\nXong móng;20\nXong phần thô;30\nXong hoàn thiện;25\nBàn giao;5';
+
+const _matRough = 'Thép xây dựng;Theo thỏa thuận\n'
+    'Xi măng;Theo thỏa thuận\n'
+    'Cát, đá, gạch xây;Theo thỏa thuận\n'
+    'Bê tông;Theo thỏa thuận\n'
+    'Ống nước, dây điện âm tường;Theo thỏa thuận';
+
+const _matFull = '$_matRough\n'
+    'Gạch ốp lát;Theo thỏa thuận\n'
+    'Sơn nước;Theo thỏa thuận\n'
+    'Thiết bị vệ sinh;Theo thỏa thuận\n'
+    'Thiết bị điện (công tắc, ổ cắm, đèn);Theo thỏa thuận\n'
+    'Cửa;Theo thỏa thuận';
+
+const _basisDesign =
+    'Bộ luật Dân sự số 91/2015/QH13 ngày 24/11/2015;\n'
+    'Luật Xây dựng số 50/2014/QH13 ngày 18/06/2014 và Luật sửa đổi, bổ sung số 62/2020/QH14;\n'
+    'nhu cầu và năng lực thực tế của hai bên.';
+
+const _basisBuild =
+    'Bộ luật Dân sự số 91/2015/QH13 ngày 24/11/2015;\n'
+    'Luật Xây dựng số 50/2014/QH13 và Luật sửa đổi, bổ sung số 62/2020/QH14;\n'
+    'Nghị định số 37/2015/NĐ-CP và Nghị định số 50/2021/NĐ-CP của Chính phủ quy định chi tiết về hợp đồng xây dựng;\n'
+    'hồ sơ thiết kế bản vẽ thi công đã được Chủ đầu tư phê duyệt;\n'
+    'nhu cầu và năng lực thực tế của hai bên.';
+
+const _generalDesign =
+    'Phạt vi phạm: Bên nào chậm tiến độ hoặc chậm thanh toán quá 05 ngày làm việc mà không có lý do chính đáng thì chịu phạt 0,2%/ngày trên giá trị phần nghĩa vụ bị vi phạm, tổng mức phạt tối đa không quá 8% giá trị phần hợp đồng bị vi phạm.\n'
+    'Đơn phương chấm dứt: Nếu Bên A đơn phương chấm dứt hợp đồng giữa chừng, Bên A thanh toán cho Bên B khối lượng công việc thực tế đã hoàn thành. Nếu Bên B tự ý chấm dứt không do lỗi của Bên A, Bên B hoàn trả số tiền đã nhận của phần việc chưa thực hiện và chịu phạt 8% giá trị phần việc vi phạm.\n'
+    'Bên B giữ quyền tác giả đối với tác phẩm kiến trúc, nội thất theo Luật Sở hữu trí tuệ; được sử dụng hình ảnh phối cảnh và công trình thực tế để giới thiệu năng lực, trừ khi Bên A có yêu cầu bảo mật bằng văn bản.\n'
+    'Mọi tranh chấp ưu tiên giải quyết bằng thương lượng. Nếu không thỏa thuận được, tranh chấp được đưa ra Tòa án nhân dân có thẩm quyền.\n'
+    'Hợp đồng có hiệu lực kể từ ngày ký, được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.';
+
+const _generalBuild =
+    'Phạt vi phạm: Nếu Bên B chậm tiến độ (không thuộc trường hợp bất khả kháng hoặc lỗi của Bên A), Bên B chịu phạt 0,1% giá trị hợp đồng cho mỗi ngày chậm trễ. Nếu Bên A chậm thanh toán quá 05 ngày làm việc kể từ ngày nghiệm thu, Bên A chịu phạt 0,1% giá trị đợt chậm thanh toán cho mỗi ngày chậm. Tổng mức phạt của mỗi bên không vượt quá 8% giá trị phần nghĩa vụ bị vi phạm.\n'
+    'Giải quyết tranh chấp: Hai bên ưu tiên thương lượng, hòa giải. Nếu không thỏa thuận được, một trong hai bên có quyền khởi kiện tại Tòa án nhân dân có thẩm quyền theo quy định pháp luật.\n'
+    'Hợp đồng có hiệu lực kể từ ngày ký, được lập thành 02 bản có giá trị pháp lý như nhau, mỗi bên giữ 01 bản.';
+
 class Config {
   // hệ số diện tích
   Map<String, double> coef = {
@@ -23,8 +73,7 @@ class Config {
     'Phần thô': 'Vật tư phần thô, nhân công phần thô và nhân công hoàn thiện.',
     'Trọn gói': 'Nhân công, vật tư phần thô và vật tư hoàn thiện.',
     'Không bao gồm': 'Ép cọc, thang máy, hồ bơi, nội thất rời, xin phép xây dựng.',
-    'Đợt thanh toán':
-        'Ký hợp đồng;20\nXong móng;20\nXong phần thô;30\nXong hoàn thiện;25\nBàn giao;5',
+    'Đợt thanh toán': _payBuild,
     'Hiệu lực báo giá (ngày)': '30',
     'Đợt thanh toán thiết kế': 'Ký hợp đồng;50\nBàn giao hồ sơ;50',
     'Loại 1 - đơn giá': '80000',
@@ -33,6 +82,27 @@ class Config {
     'Loại 2 - đơn giá': '120000',
     'Loại 2 - nội dung':
         'Phối cảnh 3D ngoại thất\nBản vẽ thi công (kiến trúc, kết cấu, điện nước)\nPhối cảnh 3D nội thất',
+    // Bảng vật tư cam kết theo gói: mỗi dòng "Hạng mục;Thương hiệu hoặc quy cách".
+    // Đặt tên khoá "Vật tư - <tên gói>". Để trống thì báo giá và hợp đồng không in bảng.
+    'Vật tư - Nhân công': '',
+    'Vật tư - Phần thô': _matRough,
+    'Vật tư - Trọn gói': _matFull,
+    // Số văn bản theo mẫu. Biến: {n} {n2} {n3} (số thứ tự), {yyyy} {yy} {mm} {dd}, {id}.
+    // Ví dụ {n2}/{yyyy}/BG-TK cho 01/2026/BG-TK. Có năm thì số thứ tự tự bắt đầu lại mỗi năm.
+    'Mẫu số báo giá thiết kế': 'TK-{yy}{mm}{dd}-{id}',
+    'Mẫu số báo giá thi công': 'TC-{yy}{mm}{dd}-{id}',
+    'Mẫu số hợp đồng thiết kế': 'HĐTK-{yy}{mm}{dd}-{id}',
+    'Mẫu số hợp đồng thi công': 'HĐTC-{yy}{mm}{dd}-{id}',
+    // Hợp đồng: thời gian và bảo hành mặc định
+    'Thời gian thiết kế (ngày)': '35',
+    'Thời gian thi công (ngày)': '150',
+    'Bảo hành kết cấu (tháng)': '60',
+    'Bảo hành chống thấm, hoàn thiện (tháng)': '12',
+    // Hợp đồng: mỗi dòng một mục. Sửa được trong "Nội dung PDF".
+    'Căn cứ HĐ thiết kế': _basisDesign,
+    'Căn cứ HĐ thi công': _basisBuild,
+    'Điều khoản chung HĐ thiết kế': _generalDesign,
+    'Điều khoản chung HĐ thi công': _generalBuild,
   };
 
   // Mỗi dòng "Nội dung;phần trăm"
@@ -56,8 +126,49 @@ class Config {
   Map<String, Map> get _all => {
         'coef': coef, 'sur': sur, 'packs': packs, 'levels': levels, 'text': text
       };
-  Map<String, dynamic> toJson() => _all;
+  // Các bộ cấu hình đã lưu (tên → ảnh chụp hệ số, đơn giá, nội dung). Không bị reset() xoá.
+  Map<String, Map<String, dynamic>> profiles = {};
+
+  Map<String, dynamic> toJson() => {
+        for (final e in _all.entries) e.key: e.value,
+        if (profiles.isNotEmpty) 'profiles': profiles,
+      };
+
+  // Chụp cấu hình hiện tại (không kèm các bộ đã lưu), tách hẳn khỏi dữ liệu đang dùng
+  Map<String, dynamic> snapshot() =>
+      Map<String, dynamic>.from(jsonDecode(jsonEncode(_all)) as Map);
+
+  void saveProfile(String name) => profiles[name.trim()] = snapshot();
+
+  // Dùng một bộ: mục nào bộ không có thì lấy mặc định. false nếu không có bộ tên đó.
+  bool applyProfile(String name) {
+    final p = profiles[name];
+    if (p == null) return false;
+    reset();
+    _loadAll(p);
+    if (text['Đợt thanh toán'] == _payBuildOld) {
+      text['Đợt thanh toán'] = _payBuild;
+    }
+    return true;
+  }
+
   void load(Map j) {
+    final pj = j['profiles'];
+    if (pj is Map) {
+      profiles = {
+        for (final e in pj.entries)
+          if (e.value is Map && '${e.key}'.trim().isNotEmpty)
+            '${e.key}': Map<String, dynamic>.from(e.value as Map)
+      };
+    }
+    _loadAll(j);
+    // Mặc định 5 đợt của bản cũ chuyển sang mặc định 6 đợt mới; bản người dùng đã sửa thì giữ nguyên
+    if (text['Đợt thanh toán'] == _payBuildOld) {
+      text['Đợt thanh toán'] = _payBuild;
+    }
+  }
+
+  void _loadAll(Map j) {
     _all.forEach((key, map) {
       final s = j[key];
       if (s is! Map) return;

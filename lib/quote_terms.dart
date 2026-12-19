@@ -1,13 +1,14 @@
 import 'config.dart';
 import 'models.dart';
+import 'numbering.dart';
 
 // Điều khoản của một báo giá: số, ngày lập, hiệu lực, đợt thanh toán, nội dung gói.
 // Chốt (chụp lại) khi xuất lần đầu, để sửa cấu hình sau này không đổi báo giá cũ.
 Map<String, String> currentTerms(Project pr, bool design, DateTime now) {
-  final id = pr.id.length > 4 ? pr.id.substring(pr.id.length - 4) : pr.id;
   final pack = design ? pr.dtype : pr.pack;
   return {
-    'no': '${design ? 'TK' : 'TC'}-${two(now.year % 100)}${two(now.month)}${two(now.day)}-$id',
+    'no': newNo(design ? 'bgtk' : 'bgtc',
+        cfg.text[design ? 'Mẫu số báo giá thiết kế' : 'Mẫu số báo giá thi công'] ?? '', pr, now),
     'date': '${now.year}-${two(now.month)}-${two(now.day)}',
     'days': cfg.text['Hiệu lực báo giá (ngày)'] ?? '',
     'pay': cfg.text[design ? 'Đợt thanh toán thiết kế' : 'Đợt thanh toán'] ?? '',

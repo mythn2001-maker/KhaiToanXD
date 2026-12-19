@@ -23,6 +23,18 @@ class MoneyFormatter extends TextInputFormatter {
 }
 
 // Xoá một dòng, cho phép hoàn tác
+// Chuyển phần tử từ vị trí [from] sang vị trí [to] theo quy ước của ReorderableListView
+// (to tính trước khi bỏ phần tử ra). Trả về false nếu chỉ số sai hoặc không đổi chỗ.
+bool reorderList<T>(List<T> list, int from, int to) {
+  if (from < 0 || from >= list.length || to < 0 || to > list.length) {
+    return false;
+  }
+  if (to > from) to--;
+  if (to == from) return false;
+  list.insert(to, list.removeAt(from));
+  return true;
+}
+
 void removeWithUndo<T>(
     BuildContext context, List<T> list, int i, VoidCallback changed) {
   final x = list.removeAt(i);
