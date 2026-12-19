@@ -370,7 +370,12 @@ List<List<String>> valueRows(Project pr, bool design) {
   if (t.vat > 0) {
     rows.add(['', 'Thuế GTGT (VAT ${fmt(o.vat)}%)', '', '', '', group(t.vat)]);
   }
-  rows.add(['', 'TỔNG GIÁ TRỊ HỢP ĐỒNG (VNĐ)', '', '', '', group(t.total)]);
+  if (t.rounded) {
+    rows.add(['', 'TỔNG CỘNG', '', '', '', group(t.sum)]);
+    rows.add(['', 'GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN) (VNĐ)', '', '', '', group(t.total)]);
+  } else {
+    rows.add(['', 'TỔNG GIÁ TRỊ HỢP ĐỒNG (VNĐ)', '', '', '', group(t.total)]);
+  }
   return rows;
 }
 

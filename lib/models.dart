@@ -246,7 +246,8 @@ class Project {
           'Chiết khấu${o.byPct ? ' (${fmt(o.disc)}%)' : ''}: -${money(t.discount)}');
     }
     if (t.vat > 0) b.writeln('VAT ${fmt(o.vat)}%: ${money(t.vat)}');
-    b.writeln('TỔNG CỘNG: ${money(t.total)}');
+    b.writeln('TỔNG CỘNG: ${money(t.sum)}');
+    if (t.rounded) b.writeln('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN): ${money(t.total)}');
     b.write('Bằng chữ: ${moneyWords(t.total)}.');
     return b.toString();
   }

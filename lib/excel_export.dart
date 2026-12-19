@@ -93,7 +93,8 @@ Map<String, List<List<Object>>> excelSheets(Project pr) {
     ['Giá trị thiết kế (đ)', pr.designCost],
     ['Chiết khấu thiết kế (đ)', dt.discount],
     ['VAT thiết kế (đ)', dt.vat],
-    ['Tổng thanh toán thiết kế (đ)', pr.designPayable],
+    if (dt.rounded) ['Tổng cộng thiết kế trước làm tròn (đ)', dt.sum],
+    [dt.rounded ? 'Giá trị hợp đồng thiết kế (làm tròn) (đ)' : 'Tổng thanh toán thiết kế (đ)', pr.designPayable],
     ['THI CÔNG', ''],
     ['Diện tích quy đổi (m²)', r2(pr.totalArea)],
     ['Đơn giá thi công (đ/m²)', pr.buildPrice],
@@ -101,8 +102,9 @@ Map<String, List<List<Object>>> excelSheets(Project pr) {
     ['Giá trị thi công (đ)', pr.buildTotal],
     ['Chiết khấu thi công (đ)', bt.discount],
     ['VAT thi công (đ)', bt.vat],
+    if (bt.rounded) ['Tổng cộng thi công trước làm tròn (đ)', bt.sum],
   ];
-  tong.add(['Tổng thanh toán thi công (đ)', pr.buildPayable]);
+  tong.add([bt.rounded ? 'Giá trị hợp đồng thi công (làm tròn) (đ)' : 'Tổng thanh toán thi công (đ)', pr.buildPayable]);
   final rowBuild = tong.length; // dòng (tính từ 1) của tổng thanh toán thi công
   tong.addAll([
     ['DÒNG TIỀN', ''],

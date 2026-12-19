@@ -187,7 +187,8 @@ class _QuoteState extends State<QuoteScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Tổng cộng', style: TextStyle(fontSize: 12)),
+                    Text(totals.rounded ? 'Giá trị hợp đồng (Làm tròn)' : 'Tổng cộng',
+                        style: const TextStyle(fontSize: 12)),
                     Text(money(totals.total),
                         style: const TextStyle(
                             fontSize: 19,
@@ -282,13 +283,32 @@ class _QuoteState extends State<QuoteScreen> {
         if (design)
           panel([
             sectionTitle(context, 'Loại thiết kế'),
-            for (final t in designTypes)
-              RadioRow(
-                  title: '$t · ${money(typePrice(t))}/m²',
-                  body: cfg.text['$t - nội dung'] ?? '',
-                  selected: _typeOn(t),
-                  onChanged: (on) => _toggleType(t, on),
-                  onEdit: () => _editType(t)),
+            Row(children: [
+              for (final t in designTypes)
+                Expanded(
+                    child: Padding(
+                  padding: EdgeInsets.only(
+                      right: t == designTypes.last ? 0 : 8),
+                  child: TypeTile(
+                      title: t,
+                      price: '${money(typePrice(t))}/m²',
+                      selected: _typeOn(t),
+                      onTap: () => _toggleType(t, !_typeOn(t)),
+                      onEdit: () => _editType(t)),
+                )),
+            ]),
+            if (!_svcOn && pr.dtype.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 8, left: 2),
+                child: Text(
+                    (cfg.text['${pr.dtype} - nội dung'] ?? '')
+                        .split('\n')
+                        .map((e) => e.trim())
+                        .where((e) => e.isNotEmpty)
+                        .join(' · '),
+                    style:
+                        const TextStyle(fontSize: 12, color: Colors.black54)),
+              ),
           ]),
         if (!design)
           panel([
@@ -390,6 +410,27 @@ class _QuoteState extends State<QuoteScreen> {
         ]),
         field(vatCtl, 'VAT (%)', number: true, onChanged: (_) => _opt()),
         ]),
+        panel([
+        sectionTitle(context, 'Làm tròn giá trị hợp đồng'),
+        Wrap(spacing: 6, children: [
+          for (final e in roundSteps.entries)
+            ChoiceChip(
+                label: Text(e.key),
+                selected: opt.round == e.value,
+                onSelected: (_) {
+                  opt.round = e.value;
+                  _changed();
+                }),
+        ]),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+              design
+                  ? 'Gói thiết kế thường làm tròn đến hàng trăm nghìn (100.000 đ – 500.000 đ).'
+                  : 'Gói thi công thường làm tròn đến hàng triệu (1.000.000 đ).',
+              style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        ),
+        ]),
         const SizedBox(height: 8),
         Card(
           color: cs.primaryContainer,
@@ -414,7 +455,14 @@ class _QuoteState extends State<QuoteScreen> {
                   moneyRow('VAT ${fmt(opt.vat)}%', money(totals.vat)),
               ],
               const Divider(),
-              moneyRow('TỔNG CỘNG', money(totals.total), bold: true),
+              moneyRow('TỔNG CỘNG', money(totals.sum), bold: true),
+              if (totals.rounded) ...[
+                moneyRow('Làm tròn',
+                    '${totals.total - totals.sum >= 0 ? '+' : ''}${money(totals.total - totals.sum)}'),
+                const Divider(),
+                moneyRow('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN)', money(totals.total),
+                    bold: true),
+              ],
               Text('Bằng chữ: ${moneyWords(totals.total)}.',
                   style: const TextStyle(fontSize: 13)),
             ]),
@@ -425,32 +473,59 @@ class _QuoteState extends State<QuoteScreen> {
   }
 }
 
-// Một loại thiết kế: công tắc bật/tắt, bấm cả dòng cũng đổi trạng thái
-class RadioRow extends StatelessWidget {
-  final String title, body;
+// Một loại thiết kế dạng ô gọn: chạm để chọn (loại kia tự tắt), bút để sửa giá và nội dung
+class TypeTile extends StatelessWidget {
+  final String title, price;
   final bool selected;
-  final ValueChanged<bool> onChanged;
-  final VoidCallback onEdit;
-  const RadioRow(
+  final VoidCallback onTap, onEdit;
+  const TypeTile(
       {super.key,
       required this.title,
-      required this.body,
+      required this.price,
       required this.selected,
-      required this.onChanged,
+      required this.onTap,
       required this.onEdit});
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) => Material(
         color: selected ? const Color(0xFFFFEFE4) : Colors.white,
-        child: ListTile(
-          onTap: () => onChanged(!selected),
-          leading: Switch(value: selected, onChanged: onChanged),
-          title: Text(title,
-              style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: selected ? null : Colors.black54)),
-          subtitle: Text(body),
-          trailing:
-              IconButton(icon: const Icon(Icons.edit, size: 20), onPressed: onEdit),
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+                color: selected ? brand : Colors.black12,
+                width: selected ? 1.5 : 1)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(10, 6, 0, 6),
+            child: Row(children: [
+              Icon(selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                  size: 20, color: selected ? brand : Colors.black38),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title,
+                          style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 14,
+                              color: selected ? null : Colors.black54)),
+                      Text(price,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 12, color: Colors.black54)),
+                    ]),
+              ),
+              IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                  icon: const Icon(Icons.edit, size: 18),
+                  onPressed: onEdit),
+            ]),
+          ),
         ),
       );
 }

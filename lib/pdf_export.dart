@@ -409,12 +409,30 @@ Future<Uint8List> _buildPdf(Project pr, Company co,
                 color: pal.tint, border: pw.Border.all(color: orange))
             : pw.BoxDecoration(
                 color: pal.main, borderRadius: pw.BorderRadius.circular(6)),
-        child: pw.Text('TỔNG CỘNG: ${money(total)}',
+        child: pw.Text('TỔNG CỘNG: ${money(t.sum)}',
             style: pw.TextStyle(
                 fontSize: 15,
                 color: modern ? pal.ink : PdfColors.white,
                 fontWeight: pw.FontWeight.bold)),
       ),
+      if (t.rounded) ...[
+        pw.SizedBox(height: 4),
+        pw.Container(
+          width: double.infinity,
+          padding: const pw.EdgeInsets.all(8),
+          alignment: pw.Alignment.centerRight,
+          decoration: modern
+              ? pw.BoxDecoration(
+                  color: pal.tint, border: pw.Border.all(color: orange))
+              : pw.BoxDecoration(
+                  color: pal.main, borderRadius: pw.BorderRadius.circular(6)),
+          child: pw.Text('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN): ${money(total)}',
+              style: pw.TextStyle(
+                  fontSize: 15,
+                  color: modern ? pal.ink : PdfColors.white,
+                  fontWeight: pw.FontWeight.bold)),
+        ),
+      ],
       pw.SizedBox(height: 2),
       pw.Align(
         alignment: pw.Alignment.centerRight,
