@@ -1,21 +1,36 @@
 // Init script cho Gradle (chép vào ~/.gradle/init.d/ trong workflow).
 // Lý do: repo.maven.apache.org hay trả 429 "Too Many Requests" cho máy chủ GitHub Actions.
-// Mirror Maven Central của Google được thêm lên đầu danh sách, Gradle chỉ hỏi
-// repo chính thức khi mirror không có file. Áp dụng cho cả plugin lẫn thư viện,
-// kể cả các build lồng nhau của Flutter (flutter_tools/gradle).
+// Mirror Maven Central của Google được thêm lên đầu danh sách repo; Gradle chỉ hỏi
+// repo chính thức khi mirror không có file.
+//
+// Lưu ý: Flutter đặt build ở chế độ "ưu tiên repo của settings", nên KHÔNG được thêm repo
+// thẳng vào project (sẽ báo "Build was configured to prefer settings repositories...").
+// Vì vậy mirror đi qua settings (pluginManagement và dependencyResolutionManagement).
 def mirrorUrl = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def projectReposAllowed = false
 
 beforeSettings { settings ->
     settings.pluginManagement.repositories {
         maven { name = 'CentralMirrorPlugins'; url = uri(mirrorUrl) }
     }
+    settings.dependencyResolutionManagement.repositories {
+        maven { name = 'CentralMirror'; url = uri(mirrorUrl) }
+    }
+}
+
+// Chỉ thêm repo vào project khi settings cho phép (chế độ PREFER_PROJECT, mặc định của Gradle)
+gradle.settingsEvaluated { settings ->
+    projectReposAllowed = settings.dependencyResolutionManagement.repositoriesMode.get().toString() == 'PREFER_PROJECT'
 }
 
 gradle.beforeProject { project ->
+    // buildscript (classpath của plugin) không bị chế độ trên chặn
     project.buildscript.repositories {
         maven { name = 'CentralMirrorBuildscript'; url = uri(mirrorUrl) }
     }
-    project.repositories {
-        maven { name = 'CentralMirror'; url = uri(mirrorUrl) }
+    if (projectReposAllowed) {
+        project.repositories {
+            maven { name = 'CentralMirrorProject'; url = uri(mirrorUrl) }
+        }
     }
 }
