@@ -404,16 +404,12 @@ Future<Uint8List> _buildPdf(Project pr, Company co,
         width: double.infinity,
         padding: const pw.EdgeInsets.all(8),
         alignment: pw.Alignment.centerRight,
-        decoration: modern
-            ? pw.BoxDecoration(
-                color: pal.tint, border: pw.Border.all(color: orange))
-            : pw.BoxDecoration(
-                color: pal.main, borderRadius: pw.BorderRadius.circular(6)),
+        // Nền xám nhạt, chữ cùng màu với dòng Cộng / VAT (nhường nổi bật cho Giá trị hợp đồng)
+        decoration: pw.BoxDecoration(
+            color: PdfColors.grey200, borderRadius: pw.BorderRadius.circular(4)),
         child: pw.Text('TỔNG CỘNG: ${money(t.sum)}',
             style: pw.TextStyle(
-                fontSize: 15,
-                color: modern ? pal.ink : PdfColors.white,
-                fontWeight: pw.FontWeight.bold)),
+                fontSize: 15, fontWeight: pw.FontWeight.bold)),
       ),
       if (t.rounded) ...[
         pw.SizedBox(height: 4),

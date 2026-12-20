@@ -11,6 +11,10 @@ Thư mục `android/` do workflow tự tạo. Tên app và icon lấy từ `andr
 (ảnh logo gốc: `branding/logo_1024.png`). Font Roboto (Apache 2.0) trong `assets/fonts/` dùng cho PDF.
 Workflow có chạy `flutter test` (chặn build nếu test lỗi) và `flutter analyze` (chỉ báo cáo).
 
+## Đăng nhập và đồng bộ (v4.0)
+Mỗi tài khoản có dữ liệu riêng. Làm theo `HUONG_DAN_FIREBASE.md`, điền `lib/firebase_config.dart`, dán luật `firebase/firestore.rules`.
+Để trống cấu hình thì app chạy như cũ, chỉ lưu trên máy.
+
 ## Cập nhật và chuyển dữ liệu
 
 **Đang dùng "Khái toán XD 2":** cài APK mới đè lên, không gỡ app. Dữ liệu giữ nguyên.

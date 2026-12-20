@@ -83,12 +83,15 @@ RECEIVERS = """
         </receiver>
 """
 BOOT = '    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>\n'
+NET = '    <uses-permission android:name="android.permission.INTERNET"/>\n'
 
 
 def patch_manifest(path: pathlib.Path) -> None:
     s = path.read_text(encoding="utf-8")
     if "RECEIVE_BOOT_COMPLETED" not in s:
         s = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + "\n" + BOOT.rstrip("\n"), s, count=1)
+    if "android.permission.INTERNET" not in s:
+        s = re.sub(r"(<manifest[^>]*>)", lambda m: m.group(1) + "\n" + NET.rstrip("\n"), s, count=1)
     if "ScheduledNotificationReceiver" not in s:
         s = s.replace("</application>", RECEIVERS + "    </application>", 1)
     path.write_text(s, encoding="utf-8")
@@ -102,7 +105,7 @@ def verify(root: pathlib.Path, gradle: pathlib.Path) -> list:
     if DESUGAR not in g:
         errs.append(f"{gradle}: chưa có thư viện desugar_jdk_libs")
     m = (root / "app/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
-    for need in ("RECEIVE_BOOT_COMPLETED", "ScheduledNotificationReceiver", "ScheduledNotificationBootReceiver"):
+    for need in ("RECEIVE_BOOT_COMPLETED", "android.permission.INTERNET", "ScheduledNotificationReceiver", "ScheduledNotificationBootReceiver"):
         if need not in m:
             errs.append(f"AndroidManifest.xml: thiếu {need}")
     return errs

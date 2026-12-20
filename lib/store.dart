@@ -76,12 +76,17 @@ class Store {
     'truoc-khoi-phuc': 'Trước khi khôi phục',
     'truoc-cap-nhat': 'Trước khi cập nhật',
     'truoc-khi-xoa': 'Trước khi xoá',
+    'truoc-dong-bo': 'Trước khi đồng bộ',
+    'truoc-doi-tai-khoan': 'Trước khi đổi tài khoản',
   };
 
   // Bản tự lưu kèm cấu hình và danh bạ thợ: file đi kèm cùng tên, thêm .config / .workers
   static const sidecars = ['config', 'workers'];
   static String sidecarPath(String snapPath, String which) =>
       snapPath.replaceFirst(RegExp(r'\.json$'), '.$which.json');
+
+  // Gọi sau mỗi lần ghi file thành công (đồng bộ lên máy chủ dùng để biết file nào vừa đổi)
+  static void Function(String name, String content)? onWritten;
 
   File file(String n) => File('${dir.path}/$n');
   Future<bool> exists(String n) => file(n).exists();
@@ -105,6 +110,9 @@ class Store {
     await tmp.writeAsString(content, flush: true);
     if (await f.exists()) await f.copy(file('$n.bak').path);
     await tmp.rename(f.path);
+    try {
+      onWritten?.call(n, content);
+    } catch (_) {}
   }
 
   static String stamp(DateTime t) =>

@@ -64,6 +64,52 @@ class Project {
         expenses = expenses ?? [],
         updated = updated ?? DateTime.now().millisecondsSinceEpoch;
 
+  // Nhận toàn bộ nội dung của [o] vào chính đối tượng này (giữ nguyên tham chiếu mà các
+  // màn hình đang mở đang cầm). Dùng khi nhận bản mới hơn từ máy chủ.
+  void copyFrom(Project o) {
+    name = o.name;
+    address = o.address;
+    phone = o.phone;
+    start = o.start;
+    end = o.end;
+    designPrice = o.designPrice;
+    buildPrice = o.buildPrice;
+    items = o.items;
+    extras = o.extras;
+    stages = o.stages;
+    expenses = o.expenses;
+    updated = o.updated;
+    receipts = o.receipts;
+    logs = o.logs;
+    qty = o.qty;
+    customer = o.customer;
+    note = o.note;
+    idNo = o.idNo;
+    idDate = o.idDate;
+    idPlace = o.idPlace;
+    homeAddr = o.homeAddr;
+    email = o.email;
+    kind = o.kind;
+    scale = o.scale;
+    permit = o.permit;
+    dcon = o.dcon;
+    bcon = o.bcon;
+    dsvc = o.dsvc;
+    pdue = o.pdue;
+    plink = o.plink;
+    _design = o._design;
+    dsnap = o.dsnap;
+    bsnap = o.bsnap;
+    pack = o.pack;
+    level = o.level;
+    dtype = o.dtype;
+    sur = o.sur;
+    packs = o.packs;
+    dopt = o.dopt;
+    bopt = o.bopt;
+    budget = o.budget;
+  }
+
   double get totalArea => items.fold(0.0, (a, e) => a + e.area);
   List<DesignService> get activeServices => [for (final e in dsvc) if (e.on) e];
   double get designCost => activeServices.isEmpty

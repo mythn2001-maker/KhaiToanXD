@@ -92,11 +92,44 @@ Widget moneyRow(String a, String b, {bool bold = false, Color? color}) {
       fontSize: bold ? 18 : 15,
       fontWeight: bold ? FontWeight.bold : FontWeight.normal,
       color: color);
+  // Nhãn dài thì tự xuống dòng; số tiền luôn nằm gọn trong khung (thu nhỏ nếu cần), không bị lấn ra ngoài
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-      Text(a, style: st),
-      Text(b, style: st),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Expanded(child: Text(a, style: st)),
+      const SizedBox(width: 8),
+      Flexible(
+        flex: 0,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(b, style: st, maxLines: 1, softWrap: false),
+        ),
+      ),
+    ]),
+  );
+}
+
+// Dòng nổi bật (nền cam nhạt, chữ đậm) để dễ phân biệt các mục chính
+Widget highlightRow(String a, String b) {
+  const st = TextStyle(
+      fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFB45309));
+  return Container(
+    margin: const EdgeInsets.symmetric(vertical: 3),
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+    decoration: BoxDecoration(
+        color: const Color(0xFFFFEFE4), borderRadius: BorderRadius.circular(8)),
+    child: Row(children: [
+      Expanded(child: Text(a, style: st)),
+      const SizedBox(width: 8),
+      Flexible(
+        flex: 0,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerRight,
+          child: Text(b, style: st, maxLines: 1, softWrap: false),
+        ),
+      ),
     ]),
   );
 }

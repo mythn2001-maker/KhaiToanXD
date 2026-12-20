@@ -374,13 +374,17 @@ class MoneySection extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
-            moneyRow('Giá trị thi công', money(pr.buildPayable)),
+            if (gotDesign > 0 || pr.designPayable > 0) ...[
+              highlightRow('Giá trị thiết kế', money(pr.designPayable)),
+              moneyRow('Đã thu', money(gotDesign)),
+              moneyRow('Còn phải thu', money(receivableOf(pr, true))),
+              const SizedBox(height: 4),
+            ],
+            highlightRow('Giá trị thi công', money(pr.buildPayable)),
             moneyRow('Đã thu', money(gotBuild)),
             moneyRow('Còn phải thu', money(receivableOf(pr, false))),
-            if (gotDesign > 0 || pr.designPayable > 0)
-              moneyRow('Thiết kế: đã thu / giá trị',
-                  '${money(gotDesign)} / ${money(pr.designPayable)}'),
-            moneyRow('Đã chi', money(pr.spent)),
+            const SizedBox(height: 4),
+            highlightRow('Đã chi', money(pr.spent)),
             for (final k in cats)
               if (pr.expenses.any((e) => e.cat == k) || (pr.budget[k] ?? 0) > 0)
                 moneyRow(

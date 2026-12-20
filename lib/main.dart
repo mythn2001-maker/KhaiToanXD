@@ -24,6 +24,8 @@ import 'version.dart';
 import 'contract.dart' show overdueAmount;
 import 'contract_screen.dart';
 import 'numbering.dart' as numbering;
+import 'cloud.dart';
+import 'cloud_screen.dart';
 
 void main() => runApp(const App());
 
@@ -55,7 +57,9 @@ class ListScreen extends StatefulWidget {
   State<ListScreen> createState() => _ListState();
 }
 
-class _ListState extends State<ListScreen> with WidgetsBindingObserver {
+class _ListState extends State<ListScreen>
+    with WidgetsBindingObserver
+    implements CloudHost {
   List<Project> projects = [];
   Company company = Company();
   SharedPreferences? prefs;
@@ -76,6 +80,7 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Cloud.I.removeListener(_cloudChanged);
     _remTimer?.cancel();
     saver?.flush();
     super.dispose();
@@ -175,6 +180,13 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     } catch (_) {}
     setState(() => loaded = true);
     if (skipped != 0 || fromBackup) _save(); // ghi lại bản sạch
+    // Đăng nhập và đồng bộ (chỉ chạy khi đã điền lib/firebase_config.dart).
+    // Không chờ: app dùng ngay dữ liệu trong máy, có mạng thì tự đồng bộ.
+    // Dữ liệu đọc lỗi thì không đồng bộ, kẻo đưa bản thiếu lên máy chủ.
+    if (skipped == 0 && !fromBackup && _unsavedRaw == null) {
+      Cloud.I.addListener(_cloudChanged);
+      Cloud.I.init(prefs!, st, this);
+    }
     cleanExports(days: 7).catchError((_) => 0); // file xuất quá 7 ngày
     if (r != null && skipped == 0 && !fromBackup) {
       cleanPhotos(st, projects).catchError((_) {});
@@ -216,6 +228,94 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     saver?.schedule('projects.json',
         () => jsonEncode(projects.map((e) => e.toJson()).toList()));
     _syncReminders();
+    Cloud.I.projectsChanged();
+  }
+
+  // ───────── Đồng bộ (CloudHost) ─────────
+
+  bool _prompted = false;
+
+  void _cloudChanged() {
+    if (!mounted) return;
+    setState(() {});
+    // Lần đầu có thể đăng nhập: mở màn hình đăng nhập một lần
+    if (Cloud.I.state == CloudState.signedOut &&
+        !_prompted &&
+        !(prefs?.getBool('cloud_prompted') ?? false)) {
+      _prompted = true;
+      prefs?.setBool('cloud_prompted', true);
+      _go(const CloudScreen());
+    }
+  }
+
+  @override
+  void addProject(Project p) => projects.add(p);
+
+  @override
+  void removeProject(Project p) => projects.remove(p);
+
+  @override
+  void remoteApplied() {
+    projects.sort((a, b) => b.updated.compareTo(a.updated));
+    _save();
+    if (mounted) setState(() {});
+    Cloud.refreshUi();
+  }
+
+  @override
+  Future<void> applyShared(String key, String json) async {
+    final j = jsonDecode(json);
+    final st = store;
+    if (st == null) return;
+    if (key == 'config' && j is Map) {
+      cfg.load(j);
+      await st.writeAtomic('config.json', configJson());
+    } else if (key == 'company' && j is Map) {
+      company = Company.fromJson(j);
+      await st.writeAtomic('company.json', jsonEncode(company.toJson()));
+    } else if (key == 'workers' && j is List) {
+      await st.writeAtomic('workers.json', json);
+    } else {
+      return;
+    }
+    if (mounted) setState(() {});
+    Cloud.refreshUi();
+  }
+
+  @override
+  Set<String> referencedPhotos() => {
+        for (final p in projects) ...[
+          for (final l in p.logs)
+            if (l.photo.isNotEmpty) l.photo,
+          for (final e in [...p.receipts, ...p.expenses])
+            if (e.photo.isNotEmpty) e.photo,
+        ]
+      };
+
+  @override
+  Future<File> photoFileFor(String name) => photoFile(name);
+
+  @override
+  Future<void> switchAccount() async {
+    final st = store;
+    if (st == null) return;
+    await saver?.flush();
+    await st.snapshot('truoc-doi-tai-khoan', DateTime.now(), keep: 3);
+    projects.clear();
+    company = Company();
+    cfg.load(Config().toJson());
+    await st.writeAtomic('projects.json', '[]');
+    await st.writeAtomic('company.json', jsonEncode(company.toJson()));
+    await st.writeAtomic('config.json', configJson());
+    await st.writeAtomic('workers.json', '[]');
+    if (mounted) setState(() {});
+    Cloud.refreshUi();
+  }
+
+  @override
+  Future<void> beforeFirstSync() async {
+    await saver?.flush();
+    await store?.snapshot('truoc-dong-bo', DateTime.now(), keep: 2);
   }
 
   // Đặt lại lịch nhắc việc sau mỗi thay đổi (gom lại, chờ vài giây cho đỡ tốn)
@@ -383,6 +483,13 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     await saver!.flush();
     await st.snapshot('truoc-khoi-phuc', DateTime.now(), keep: 3);
     projects = r.projects;
+    if (Cloud.I.active) {
+      // bản khôi phục phải thắng bản đang có trên máy chủ
+      final now = DateTime.now().millisecondsSinceEpoch;
+      for (final p in projects) {
+        p.updated = now;
+      }
+    }
     projects.sort((a, b) => b.updated.compareTo(a.updated));
     _save();
     await saver!.flush();
@@ -540,6 +647,7 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     } catch (_) {}
     final at = projects.indexOf(pr);
     projects.remove(pr);
+    Cloud.I.deleteProject(pr.id);
     _save();
     setState(() {});
     if (!mounted) return;
@@ -551,6 +659,8 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
       action: SnackBarAction(
           label: 'Hoàn tác',
           onPressed: () {
+            // mốc sửa mới hơn dấu xoá trên máy chủ thì công trình được giữ lại ở mọi máy
+            pr.updated = DateTime.now().millisecondsSinceEpoch;
             projects.insert(at.clamp(0, projects.length).toInt(), pr);
             _save();
             if (mounted) setState(() {});
@@ -687,6 +797,14 @@ class _ListState extends State<ListScreen> with WidgetsBindingObserver {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Khái toán'),
+        leading: ListenableBuilder(
+          listenable: Cloud.I,
+          builder: (context, _) => IconButton(
+            tooltip: cloudTip(Cloud.I),
+            icon: Icon(cloudIcon(Cloud.I)),
+            onPressed: loaded ? () => _go(const CloudScreen()) : null,
+          ),
+        ),
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.backup),
