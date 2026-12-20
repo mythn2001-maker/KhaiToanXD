@@ -1,7 +1,7 @@
 name: xaydung_calc
 description: Khái toán XD - báo giá thiết kế, thi công và quản lý công trình.
 publish_to: none
-version: 4.2.0+33
+version: 4.3.0+34
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
@@ -22,10 +22,13 @@ dependencies:
   timezone: ^0.11.0
   share_plus: '>=11.0.0 <14.0.0'
   file_selector: ^1.0.3
+  url_launcher: ^6.2.0
+  web: ^1.0.0
   # Đăng nhập và đồng bộ (v4.0). Để khoảng phiên bản rộng cho pub tự chọn bộ khớp nhau.
   firebase_core: '>=3.6.0 <5.0.0'
   firebase_auth: '>=5.3.0 <7.0.0'
   cloud_firestore: '>=5.4.0 <7.0.0'
+  google_sign_in: '>=6.2.1 <7.0.0'
 
 dev_dependencies:
   flutter_test:

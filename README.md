@@ -15,6 +15,9 @@ Workflow có chạy `flutter test` (chặn build nếu test lỗi) và `flutter 
 Mỗi tài khoản có dữ liệu riêng. Làm theo `HUONG_DAN_FIREBASE.md`, điền `lib/firebase_config.dart`, dán luật `firebase/firestore.rules`.
 Để trống cấu hình thì app chạy như cũ, chỉ lưu trên máy.
 
+## Bản web (v4.2)
+Workflow `Build Web` build bản web và (khi có secret) đưa lên Firebase Hosting. Xem phần "Bản web" trong `HUONG_DAN_FIREBASE.md`.
+
 ## Cập nhật và chuyển dữ liệu
 
 **Đang dùng "Khái toán XD 2":** cài APK mới đè lên, không gỡ app. Dữ liệu giữ nguyên.
@@ -47,6 +50,13 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
 
 ## Lịch sử phiên bản
 
+### v4.3.0
+- **Dòng tiền (Quản lý):** các dòng Giá trị thiết kế, Giá trị thi công, Đã chi có nền cam nhạt, chữ đậm. Khối Thiết kế đưa lên trên Thi công, mỗi khối có Đã thu và Còn phải thu; chỉ hiện khi có giá trị thiết kế hoặc đã thu tiền thiết kế.
+- **PDF báo giá:** khi có làm tròn, ô TỔNG CỘNG nền xám nhạt, chữ như dòng Cộng/VAT, ô GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN) nổi bật hơn (cả kiểu hiện đại và cổ điển, báo giá thiết kế và thi công).
+- **Màn báo giá:** sửa dòng GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN) bị lấn ra ngoài (sửa chung ở `moneyRow`, áp dụng mọi màn); bố cục mới: nhãn, số tiền lớn, bằng chữ. Thêm nút sao chép hạng mục diện tích qua lại giữa báo giá thiết kế và thi công (chọn hạng mục, Thêm vào hoặc Thay thế, có Hoàn tác).
+- **Đợt thanh toán thi công** mặc định 7 đợt 15-15-30-15-15-7-3. Số tiền các đợt làm tròn đến 100.000 đ, phần lệch cộng dồn về đợt cuối.
+- **Tài khoản:** nút đổi sang biểu tượng hình người kèm chấm trạng thái đồng bộ; bỏ chữ tiêu đề bị cắt ở màn hình chính; đăng nhập Google ngay trong app (cần điền `googleServerClientId`, xem `HUONG_DAN_FIREBASE.md`) để hết trang báo lỗi "missing initial state".
+
 ### v3.5.1
 - **Lưu ảnh biên lai**: "Chụp biên lai" và "Ảnh biên lai có sẵn" giữ lại ảnh cùng khoản Thu tiền khách hoặc Chi phí. Dòng thu/chi hiện ảnh nhỏ, bấm để xem cỡ lớn và phóng to.
   Trong hộp thoại Khoản thu/Khoản chi có thể gỡ ảnh, hoặc đính kèm ảnh cho khoản nhập tay và khoản đã có. Huỷ không lưu thì ảnh tạm bị xoá.
@@ -59,7 +69,7 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
   Dữ liệu cũ vừa có dịch vụ đang bật vừa có loại thì bỏ loại khi mở.
 - **Chụp biên lai tự điền nội dung và số tiền**: bộ đọc không phân biệt dấu và hoa thường (ảnh chụp hay mất dấu), nhận thêm dạng "1.600.000đ", "₫", "VND", "Ngày 05 tháng 12 năm 2026", nhãn "Nội dung/Diễn giải/Lời nhắn/Ghi chú".
   Hoá đơn không có nhãn thì lấy dòng tên cửa hàng làm nội dung. Không đọc được số tiền thì ô để trống thay vì hiện "0".
-- **Đợt thanh toán thi công** mặc định theo mẫu 6 đợt 15-15-25-25-15-5 với câu chữ mới ("sàn lầu & mái", "tường ngăn & chống thấm"). Cấu hình đang dùng mặc định cũ tự chuyển sang; đã sửa tay thì giữ nguyên.
+- **Đợt thanh toán thi công** mặc định 7 đợt 15-15-30-15-15-7-3 (từ v4.3; trước đó là 6 đợt 15-15-25-25-15-5). Cấu hình đang dùng mặc định cũ tự chuyển sang; đã sửa tay thì giữ nguyên.
 - **Vật tư mặc định** Phần thô (4 nhóm) và Trọn gói (Phần thô + 4 dòng Hoàn thiện) theo thương hiệu mới. Bảng đã sửa tay thì giữ nguyên; muốn lấy bảng mới: Hệ số và đơn giá → Đặt lại mặc định.
 - Test mới: `test/v35_test.dart`.
 
@@ -113,7 +123,7 @@ Giữ repo ở chế độ **Private** (khóa vẫn còn trong lịch sử git).
   Thiếu thông tin thì in dấu chấm để điền tay; màn hình nhắc các mục còn thiếu.
 - **Hợp đồng thiết kế** không còn mục bàn giao file hồ sơ và giám sát tác giả.
 - **Đợt thanh toán sửa theo từng công trình**, đổi ở màn hình Hợp đồng là báo giá và hợp đồng cùng đổi (lưu trong bản chốt báo giá).
-  Mặc định thiết kế 2 đợt 50/50; thi công 6 đợt 15/15/25/25/15/5. Cấu hình cũ còn đúng 5 đợt mặc định của v2.x tự chuyển sang 6 đợt.
+  Mặc định thiết kế 2 đợt 50/50; thi công 7 đợt 15/15/30/15/15/7/3. Cấu hình cũ còn đúng mặc định 5 đợt (v2.x) hoặc 6 đợt (v3.5 đến v4.2) tự chuyển sang 7 đợt.
 - **Theo dõi thu tiền theo đợt**: chạm một đợt để ghi tiền đã thu (có thu một phần). Khoản thu gắn mã đợt (`TK:n`, `TC:n`) trong trường `cat`;
   khoản thu cũ chưa gắn đợt tính vào thi công. Thẻ công trình ở màn hình chính hiện "Đã thu / Còn phải thu".
 - **Thông tin công ty** thêm MST, email, website, người đại diện, chức vụ, ngân hàng, số tài khoản (MST, email, website cũng in ở đầu PDF báo giá).

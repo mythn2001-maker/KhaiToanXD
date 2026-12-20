@@ -33,6 +33,13 @@ Các giá trị này không phải mật khẩu, để trong mã nguồn đượ
 - Bật **Email/Password**.
 - Bật **Google** (chọn email hỗ trợ của dự án, bấm Save).
 
+### Đăng nhập Google ngay trong app (v4.3, khuyên dùng)
+Mặc định app mở trình duyệt để đăng nhập Google, đôi khi để lại trang báo lỗi "Unable to process request due to missing initial state" (đăng nhập vẫn thành công). Để app hiện hộp chọn tài khoản Google ngay trong app, không mở trình duyệt:
+1. Firebase Console > **Authentication > Sign-in method > Google**, mở mục **Web SDK configuration**, chép **Web client ID** (dạng `1045948395593-xxxx.apps.googleusercontent.com`).
+2. Dán vào `googleServerClientId` trong `lib/firebase_config.dart`.
+3. Bảo đảm đã thêm SHA-1 và SHA-256 ở bước 2 (Project settings > app Android). Nếu vừa thêm thì tải lại `google-services.json` cũng được, nhưng không cần đưa vào repo.
+Để trống thì app dùng cách cũ. Nếu cấu hình sai thì app tự quay về cách cũ.
+
 ## 5. Tạo cơ sở dữ liệu và luật bảo mật
 1. **Build > Firestore Database > Create database**. Chọn vị trí gần nhất (ví dụ `asia-southeast1`), chế độ **production**.
 2. Tab **Rules**: xoá hết, dán toàn bộ nội dung file `firebase/firestore.rules`, bấm **Publish**.
@@ -56,9 +63,10 @@ Các giá trị này không phải mật khẩu, để trong mã nguồn đượ
 - Xoá công trình ở thiết bị nào thì mất ở mọi thiết bị của tài khoản. Bấm "Hoàn tác" ngay sau khi xoá thì công trình quay lại.
 - Ảnh biên lai và ảnh nhật ký đồng bộ từ v4.1: ảnh chụp xong tự gửi lên khi có mạng, máy khác tự tải về nền. Chưa tải xong thì hiện khung chờ.
 - Ảnh không còn công trình nào dùng (ví dụ bạn xoá ảnh hay xoá công trình) được dọn khỏi máy chủ, mỗi ngày kiểm tra một lần, chỉ xoá ảnh đã gửi lên quá 7 ngày.
-- Biểu tượng đám mây góc trái: dấu tích là đã đồng bộ, mũi tên lên là đang gửi, gạch chéo là không có mạng, dấu chấm than là lỗi (bấm vào xem chi tiết).
+- Nút Tài khoản góc trái (hình người): chấm xanh là đã đồng bộ, chấm cam là đang gửi, chấm xám là không có mạng, chấm đỏ là lỗi (bấm vào xem chi tiết).
 
 ## Nếu gặp lỗi
+- **Hiện trang "missing initial state" sau khi đăng nhập Google**: điền `googleServerClientId` như mục trên.
 - **Đăng nhập Google báo lỗi**: kiểm tra đã thêm đủ SHA-1 và SHA-256 ở bước 2, đã bật Google ở bước 4.
 - **"Không có quyền ghi dữ liệu"**: chưa dán luật ở bước 5, hoặc dán chưa Publish.
 - **Build lỗi ở bước `flutter pub get`**: gửi tôi dòng báo lỗi, thường chỉ cần chỉnh khoảng phiên bản các gói Firebase trong `pubspec.yaml`.
@@ -69,3 +77,42 @@ Các giá trị này không phải mật khẩu, để trong mã nguồn đượ
 - Ảnh trên 700 KB không đồng bộ được (app báo lỗi, ảnh vẫn dùng bình thường trên máy). Ảnh chụp trong app đã tự nén nên thường chỉ 150–300 KB.
 - Theo dõi dung lượng ở Firebase Console > Firestore Database > Usage. Gần đầy thì cần nâng gói hoặc chuyển ảnh sang kho riêng (Firebase Storage hoặc Cloudflare R2). Phần còn lại của app không phải làm lại.
 - Luật bảo mật ở bước 5 đã bao gồm ảnh, không cần sửa gì thêm.
+
+# Bản web (v4.2)
+
+Bản web chạy trong trình duyệt trên máy tính, dùng chung tài khoản và dữ liệu với app điện thoại. Địa chỉ sau khi đưa lên Firebase Hosting là `https://khai-toan-xd.web.app` (hoặc `khai-toan-xd.firebaseapp.com`).
+
+## 1. Đăng ký app Web trong Firebase
+1. **Project settings > Your apps > Add app**, chọn biểu tượng web `</>`.
+2. Đặt tên (ví dụ `Khải toán web`). Không cần tích mục Hosting ở bước này. Bấm **Register app**.
+3. Màn hình hiện đoạn `firebaseConfig`. Chép hai giá trị vào `lib/firebase_config.dart`:
+   - `apiKey` điền vào `webApiKey`
+   - `appId` (dạng `1:1045948395593:web:...`) điền vào `webAppId`
+
+   Bản web dùng khoá riêng, không dùng chung khoá của app Android.
+
+## 2. Bật Hosting
+**Build > Hosting > Get started**, bấm tiếp qua các bước (không cần cài gì). Mục đích chỉ là khởi tạo trang `khai-toan-xd.web.app`.
+Tên miền này tự được phép đăng nhập (mục Authentication > Settings > Authorized domains đã có sẵn).
+
+## 3. Cho GitHub tự đưa bản web lên Hosting
+1. **Project settings > Service accounts > Generate new private key**, tải file JSON về.
+2. Vào **Google Cloud Console > IAM** (liên kết "Manage service account permissions" nằm ngay trang đó), tìm tài khoản `firebase-adminsdk-...@khai-toan-xd.iam.gserviceaccount.com`, thêm vai trò **Firebase Hosting Admin**. Thiếu bước này thì lúc đưa lên thường báo lỗi 403.
+3. Vào GitHub: **Settings > Secrets and variables > Actions > New repository secret**, tên `FIREBASE_SERVICE_ACCOUNT`, dán **toàn bộ nội dung** file JSON.
+4. Đẩy mã lên GitHub. Workflow **Build Web** tự build và đưa lên Hosting. Chưa có secret thì workflow chỉ build, bạn tải bản web ở mục Artifacts (`xaydung-calc-web`).
+
+Bản web bị khoá file JSON này là khoá quản trị, **không đưa vào mã nguồn và không gửi cho ai**. Nếu lộ, vào lại trang Service accounts để xoá khoá và tạo khoá mới.
+
+## Khác biệt giữa bản web và điện thoại
+- **Cần đăng nhập và có mạng.** Bản web không lưu dữ liệu trong trình duyệt. Mở trang là tải từ máy chủ, đóng thẻ là thoát. Mọi thay đổi vẫn tự lưu lên máy chủ như trên điện thoại.
+- **Ảnh**: chụp hoặc chọn ảnh từ máy tính đều được. Ảnh chỉ tải về khi mở xem (để khỏi tốn lượt đọc).
+- **File xuất** (PDF, Word, Excel, bản sao lưu .zip): tải thẳng về thư mục Tải xuống, không có hộp chia sẻ.
+- **Gọi điện, Zalo**: nút Gọi mở liên kết gọi điện của máy (có thể không có tác dụng trên máy tính), nút Zalo mở trang `zalo.me` của số đó.
+- **Không có trên web**: nhắc việc bằng thông báo, ghi chú giọng nói, tự đọc chữ trên biên lai (nhập tay số tiền), chọn người từ danh bạ (nhập tay).
+- Tên các file xuất có dấu tiếng Việt giữ nguyên như bản điện thoại.
+
+## Nếu gặp lỗi
+- **Trang trắng, báo "chưa nối với Firebase"**: chưa điền `webApiKey` và `webAppId`.
+- **Đăng nhập Google báo "popup bị chặn"**: cho phép cửa sổ bật lên (popup) cho trang này, hoặc đăng nhập bằng email và mật khẩu.
+- **Workflow Build Web báo lỗi 403 ở bước Hosting**: thêm vai trò Firebase Hosting Admin như bước 3.2.
+- **Build web lỗi biên dịch**: gửi tôi dòng lỗi, vì bản web tôi chưa chạy thử được trong môi trường này.
