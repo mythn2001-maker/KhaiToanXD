@@ -1,0 +1,54 @@
+name: Build Web
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: '3.47.x'
+          cache: true
+
+      - name: Tạo thư mục web, đặt tên app
+        run: |
+          flutter create --platforms=web --project-name xaydung_calc --org vn.khaitoan _gen
+          rm -rf web
+          cp -r _gen/web ./web
+          rm -rf _gen
+          python3 tools/patch_web.py web
+
+      - run: flutter --version
+      - run: flutter pub get
+
+      - name: Build web
+        run: flutter build web --release --base-href /
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xaydung-calc-web
+          path: build/web
+
+      # Đưa lên Firebase Hosting khi đã tạo secret FIREBASE_SERVICE_ACCOUNT (xem HUONG_DAN_FIREBASE.md).
+      # Chưa có secret thì bỏ qua bước này, bản web vẫn nằm trong artifact ở trên.
+      - name: Đưa lên Firebase Hosting
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "Chưa có secret FIREBASE_SERVICE_ACCOUNT, bỏ qua bước đưa lên Hosting."
+            exit 0
+          fi
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools deploy --only hosting --project khai-toan-xd --non-interactive
