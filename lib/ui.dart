@@ -99,7 +99,7 @@ Widget moneyRow(String a, String b, {bool bold = false, Color? color}) {
       Expanded(child: Text(a, style: st)),
       const SizedBox(width: 8),
       Flexible(
-        flex: 0,
+        flex: 2,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,
@@ -123,7 +123,7 @@ Widget highlightRow(String a, String b) {
       Expanded(child: Text(a, style: st)),
       const SizedBox(width: 8),
       Flexible(
-        flex: 0,
+        flex: 2,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerRight,

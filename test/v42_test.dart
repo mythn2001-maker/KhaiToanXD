@@ -8,7 +8,7 @@ void main() {
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
             body: SizedBox(
-                width: 300,
+                width: 420,
                 child: Column(children: [
                   moneyRow('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN)', '1.102.000.000 đ',
                       bold: true),
