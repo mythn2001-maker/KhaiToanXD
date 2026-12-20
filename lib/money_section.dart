@@ -1,9 +1,11 @@
 import 'dart:io';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'files.dart';
-import 'log_section.dart' show photoFile;
+import 'platform/fs.dart';
+import 'log_section.dart' show photoFile, photoFileReady;
 import 'receipt.dart';
 import 'contract.dart';
 import 'models.dart';
@@ -12,9 +14,9 @@ import 'ui.dart';
 const cats = expenseCats;
 
 // Lưu bản sao ảnh biên lai vào thư mục dữ liệu của app, trả về tên file
-Future<String> saveReceiptPhoto(String srcPath) async {
+Future<String> saveReceiptPhoto(XFile src) async {
   final name = 'rc_${DateTime.now().microsecondsSinceEpoch}.jpg';
-  await File(srcPath).copy((await photoFile(name)).path);
+  await (await photoFile(name)).writeAsBytes(await src.readAsBytes());
   return name;
 }
 
@@ -25,7 +27,7 @@ Future<void> deleteReceiptPhoto(String name) async {
 }
 
 Widget receiptThumb(String photo, {double size = 44}) => FutureBuilder<File>(
-      future: photoFile(photo),
+      future: photoFileReady(photo),
       builder: (_, s) => ClipRRect(
         borderRadius: BorderRadius.circular(6),
         child: SizedBox(
@@ -33,7 +35,7 @@ Widget receiptThumb(String photo, {double size = 44}) => FutureBuilder<File>(
           height: size,
           child: s.data == null
               ? const SizedBox()
-              : Image.file(s.data!,
+              : fileImage(s.data!,
                   fit: BoxFit.cover,
                   cacheWidth: (size * 3).round(),
                   errorBuilder: (_, __, ___) => const Icon(Icons.broken_image)),
@@ -49,12 +51,12 @@ void showReceiptPhoto(BuildContext context, String photo) => showDialog<void>(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Flexible(
             child: FutureBuilder<File>(
-              future: photoFile(photo),
+              future: photoFileReady(photo),
               builder: (_, s) => s.data == null
                   ? const SizedBox(height: 120)
                   : InteractiveViewer(
                       maxScale: 5,
-                      child: Image.file(s.data!,
+                      child: fileImage(s.data!,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Padding(
                               padding: EdgeInsets.all(24),
@@ -149,7 +151,7 @@ Future<Expense?> editEntry(BuildContext context, Project pr, bool income,
                           final x = await ImagePicker().pickImage(
                               source: s.$1, maxWidth: 2000, imageQuality: 90);
                           if (x == null) return;
-                          final n = await saveReceiptPhoto(x.path);
+                          final n = await saveReceiptPhoto(x);
                           setS(() => photo = n);
                         } catch (_) {}
                       }),
@@ -244,8 +246,10 @@ class MoneySection extends StatelessWidget {
       final x = await ImagePicker()
           .pickImage(source: src, maxWidth: 2000, imageQuality: 90);
       if (x == null) return;
-      final photo = await saveReceiptPhoto(x.path);
-      final text = await native.invokeMethod<String>('ocr', {'path': x.path});
+      final photo = await saveReceiptPhoto(x);
+      // Đọc chữ tự động chỉ có trên điện thoại; trên web người dùng nhập tay
+      final text =
+          kIsWeb ? '' : await native.invokeMethod<String>('ocr', {'path': x.path});
       if (!context.mounted) return;
       final r = parseReceipt(text ?? '');
       final income = await showDialog<bool>(
@@ -374,17 +378,18 @@ class MoneySection extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(children: [
+            // Khối Thiết kế chỉ hiện khi dự án có giá trị thiết kế hoặc đã thu tiền thiết kế
             if (gotDesign > 0 || pr.designPayable > 0) ...[
-              highlightRow('Giá trị thiết kế', money(pr.designPayable)),
+              moneyRowTint('Giá trị thiết kế', money(pr.designPayable)),
               moneyRow('Đã thu', money(gotDesign)),
               moneyRow('Còn phải thu', money(receivableOf(pr, true))),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
             ],
-            highlightRow('Giá trị thi công', money(pr.buildPayable)),
+            moneyRowTint('Giá trị thi công', money(pr.buildPayable)),
             moneyRow('Đã thu', money(gotBuild)),
             moneyRow('Còn phải thu', money(receivableOf(pr, false))),
-            const SizedBox(height: 4),
-            highlightRow('Đã chi', money(pr.spent)),
+            const SizedBox(height: 6),
+            moneyRowTint('Đã chi', money(pr.spent)),
             for (final k in cats)
               if (pr.expenses.any((e) => e.cat == k) || (pr.budget[k] ?? 0) > 0)
                 moneyRow(

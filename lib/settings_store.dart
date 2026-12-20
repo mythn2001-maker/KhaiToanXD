@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
-import 'package:path_provider/path_provider.dart';
+import 'platform/fs.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'config.dart';
 import 'models.dart';
@@ -10,8 +10,8 @@ import 'store.dart';
 // ghi an toàn, có bản .bak và đi cùng bản tự lưu. Gỡ app thì mất cùng dữ liệu khác,
 // nhưng không còn nằm riêng trong SharedPreferences.
 
-Future<Store> openStore() async => Store(
-    Directory('${(await getApplicationDocumentsDirectory()).path}/data'));
+Future<Store> openStore() async =>
+    Store(newDir('${(await docsDir()).path}/data'));
 
 // ───────── Cấu hình ─────────
 

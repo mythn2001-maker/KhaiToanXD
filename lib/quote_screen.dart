@@ -154,6 +154,88 @@ class _QuoteState extends State<QuoteScreen> {
     if (mounted) setState(() {});
   }
 
+  // Sao chép hạng mục diện tích qua lại giữa báo giá thiết kế và báo giá thi công
+  Future<void> _copyFromOther() async {
+    final src = design ? pr.items : pr.designItems;
+    final from = design ? 'báo giá thi công' : 'báo giá thiết kế';
+    final msg = ScaffoldMessenger.of(context);
+    if (src.isEmpty) {
+      msg
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text('Chưa có hạng mục nào trong $from để sao chép.')));
+      return;
+    }
+    final on = List<bool>.filled(src.length, true);
+    final res = await showDialog<({List<Item> picked, bool replace})>(
+      context: context,
+      builder: (d) => StatefulBuilder(
+        builder: (d, setS) {
+          List<Item> picked() => [
+                for (var i = 0; i < src.length; i++)
+                  if (on[i]) Item.fromJson(src[i].toJson())
+              ];
+          final n = on.where((e) => e).length;
+          return AlertDialog(
+            title: Text('Sao chép từ $from'),
+            content: SizedBox(
+              width: double.maxFinite,
+              child: ListView(shrinkWrap: true, children: [
+                for (var i = 0; i < src.length; i++)
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    value: on[i],
+                    onChanged: (v) => setS(() => on[i] = v ?? false),
+                    title: Text(src[i].name),
+                    subtitle: Text(
+                        '${src[i].dims} × hệ số ${fmt(src[i].k)} = ${src[i].area.toStringAsFixed(2)} m²'),
+                  ),
+              ]),
+            ),
+            actionsOverflowAlignment: OverflowBarAlignment.end,
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(d),
+                  child: const Text('Huỷ')),
+              if (items.isNotEmpty)
+                TextButton(
+                    onPressed: n == 0
+                        ? null
+                        : () => Navigator.pop(
+                            d, (picked: picked(), replace: true)),
+                    child: const Text('Thay thế')),
+              FilledButton(
+                  onPressed: n == 0
+                      ? null
+                      : () => Navigator.pop(
+                          d, (picked: picked(), replace: false)),
+                  child: Text('Thêm vào ($n)')),
+            ],
+          );
+        },
+      ),
+    );
+    if (res == null || res.picked.isEmpty || !mounted) return;
+    final before = [...items];
+    if (res.replace) items.clear();
+    items.addAll(res.picked);
+    _changed();
+    msg
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(
+            'Đã ${res.replace ? 'thay bằng' : 'thêm'} ${res.picked.length} hạng mục.'),
+        action: SnackBarAction(
+            label: 'Hoàn tác',
+            onPressed: () {
+              items
+                ..clear()
+                ..addAll(before);
+              _changed();
+            }),
+      ));
+  }
+
   Future<void> _preview() async {
     await Navigator.push(
         context,
@@ -207,6 +289,13 @@ class _QuoteState extends State<QuoteScreen> {
         panel([
         sectionTitle(context, 'Diện tích',
             action: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(
+                  tooltip: design
+                      ? 'Sao chép hạng mục từ báo giá thi công'
+                      : 'Sao chép hạng mục từ báo giá thiết kế',
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.copy_all),
+                  onPressed: _copyFromOther),
               TextButton.icon(
                   icon: const Icon(Icons.auto_awesome),
                   label: const Text('Tạo nhanh'),
@@ -460,11 +549,11 @@ class _QuoteState extends State<QuoteScreen> {
                 moneyRow('Làm tròn',
                     '${totals.total - totals.sum >= 0 ? '+' : ''}${money(totals.total - totals.sum)}'),
                 const Divider(),
-                moneyRow('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN)', money(totals.total),
-                    bold: true),
-              ],
-              Text('Bằng chữ: ${moneyWords(totals.total)}.',
-                  style: const TextStyle(fontSize: 13)),
+                moneyStack('GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN)', money(totals.total),
+                    note: 'Bằng chữ: ${moneyWords(totals.total)}.'),
+              ] else
+                Text('Bằng chữ: ${moneyWords(totals.total)}.',
+                    style: const TextStyle(fontSize: 13)),
             ]),
           ),
         ),

@@ -5,11 +5,13 @@ import 'package:xaydung_calc/log_section.dart' show orphanPhotos;
 import 'package:xaydung_calc/receipt.dart';
 
 void main() {
-  test('đợt thanh toán thi công mặc định đúng 6 đợt theo mẫu mới', () {
+  test('đợt thanh toán thi công mặc định đúng 7 đợt theo mẫu v4.3', () {
     final b = parsePayments(Config().text['Đợt thanh toán']!);
-    expect([for (final e in b) e.value], [15, 15, 25, 25, 15, 5]);
+    expect([for (final e in b) e.value], [15, 15, 30, 15, 15, 7, 3]);
     expect(b[2].key, 'Chia đều theo tiến độ đổ bê tông các sàn lầu & mái');
-    expect(b[3].key, 'Hoàn thành xây tô tường bao, tường ngăn & chống thấm');
+    expect(b[3].key,
+        'Hoàn thành xây tô tường bao, tường ngăn & đi ống điện nước âm tường, chống thấm');
+    expect(b[6].key, 'Thanh lý hợp đồng sau khi hết thời hạn bảo hành 12 tháng');
   });
 
   test('cấu hình v3.4 đang dùng mặc định cũ được chuyển sang câu chữ mới', () {

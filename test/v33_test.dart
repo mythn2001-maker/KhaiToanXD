@@ -60,7 +60,7 @@ void main() {
     expect(x.contains('ĐIỀU 1: NỘI DUNG, QUY MÔ VÀ PHẠM VI CÔNG VIỆC'), true);
     expect(x.contains('ĐIỀU 8: PHẠT VI PHẠM'), true);
     expect(x.contains('PHỤ LỤC 01'), true); // gói trọn gói có bảng vật tư
-    expect(x.contains('Đợt 6 (5%)'), true);
+    expect(x.contains('Đợt 6 (7%)'), true);
     expect(x.contains(money(pr.buildPayable).replaceAll(' đ', '')), true);
     expect(x.contains('<w:tblHeader/>'), true);
     expect(x.contains('w:pgSz w:w="11906" w:h="16838"'), true);

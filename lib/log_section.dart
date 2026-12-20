@@ -2,14 +2,30 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'platform/fs.dart';
 import 'files.dart';
 import 'models.dart';
 import 'store.dart';
 import 'ui.dart';
 
-Future<File> photoFile(String name) async => File(
-    '${(await getApplicationDocumentsDirectory()).path}/${name.split('/').last}');
+Future<File> photoFile(String name) async =>
+    newFile('${(await docsDir()).path}/${name.split('/').last}');
+
+// Do app đồng bộ đặt vào: tải ảnh từ máy chủ khi trong máy chưa có file (true nếu tải được)
+Future<bool> Function(String name)? photoFetcher;
+
+// Như photoFile, nhưng nếu ảnh chưa có trong máy thì thử tải từ máy chủ trước
+Future<File> photoFileReady(String name) async {
+  final f = await photoFile(name);
+  final fetch = photoFetcher;
+  if (fetch != null && !await f.exists()) {
+    try {
+      await fetch(name);
+    } catch (_) {}
+  }
+  return f;
+}
 
 class LogSection extends StatelessWidget {
   final Project pr;
@@ -23,7 +39,7 @@ class LogSection extends StatelessWidget {
           .pickImage(source: src, maxWidth: 1280, imageQuality: 70);
       if (x == null) return;
       photo = 'log_${DateTime.now().microsecondsSinceEpoch}.jpg';
-      await File(x.path).copy((await photoFile(photo)).path);
+      await (await photoFile(photo)).writeAsBytes(await x.readAsBytes());
     }
     if (!context.mounted) return;
     final note = await askText(context, 'Nhật ký công trường', 'Ghi chú');
@@ -44,7 +60,8 @@ class LogSection extends StatelessWidget {
           ActionChip(
               label: const Text('Chọn ảnh'),
               onPressed: () => _add(context, ImageSource.gallery)),
-          ActionChip(
+          if (!kIsWeb)
+            ActionChip(
               avatar: const Icon(Icons.mic),
               label: const Text('Giọng nói'),
               onPressed: () async {
@@ -71,10 +88,10 @@ class LogSection extends StatelessWidget {
             child: Column(children: [
               if (pr.logs[i].photo.isNotEmpty)
                 FutureBuilder<File>(
-                  future: photoFile(pr.logs[i].photo),
+                  future: photoFileReady(pr.logs[i].photo),
                   builder: (_, s) => s.data == null
                       ? const SizedBox()
-                      : Image.file(s.data!,
+                      : fileImage(s.data!,
                           height: 200,
                           width: double.infinity,
                           fit: BoxFit.cover,
@@ -115,10 +132,10 @@ List<String> orphanPhotos(Map<String, DateTime> files, Set<String> used,
 
 // Chạy khi khởi động, chỉ khi dữ liệu đọc sạch. Đọc không được bản lưu nào thì bỏ qua.
 Future<void> cleanPhotos(Store st, List<Project> projects) async {
-  final dir = await getApplicationDocumentsDirectory();
+  final dir = await docsDir();
   final files = <String, DateTime>{};
   await for (final e in dir.list()) {
-    if (e is File) files[e.path.split(Platform.pathSeparator).last] = e.lastModifiedSync();
+    if (e is File) files[baseName(e.path)] = e.lastModifiedSync();
   }
   if (files.keys.every((n) => !_logPhoto.hasMatch(n))) return;
   final raws = <String>[];
@@ -144,7 +161,7 @@ Future<void> cleanPhotos(Store st, List<Project> projects) async {
   };
   for (final n in orphanPhotos(files, used, raws, DateTime.now())) {
     try {
-      await File('${dir.path}/$n').delete();
+      await newFile('${dir.path}/$n').delete();
     } catch (_) {}
   }
 }

@@ -400,16 +400,30 @@ Future<Uint8List> _buildPdf(Project pr, Company co,
             pw.SizedBox(height: 4),
           ]),
         ),
+      // Có làm tròn: ô TỔNG CỘNG nền xám nhạt, chữ như dòng Cộng/VAT để ô GIÁ TRỊ HỢP ĐỒNG nổi bật.
+      // Không làm tròn: đây là ô giá trị cuối cùng nên giữ kiểu nổi bật.
       pw.Container(
         width: double.infinity,
         padding: const pw.EdgeInsets.all(8),
         alignment: pw.Alignment.centerRight,
-        // Nền xám nhạt, chữ cùng màu với dòng Cộng / VAT (nhường nổi bật cho Giá trị hợp đồng)
-        decoration: pw.BoxDecoration(
-            color: PdfColors.grey200, borderRadius: pw.BorderRadius.circular(4)),
+        decoration: t.rounded
+            ? pw.BoxDecoration(
+                color: PdfColors.grey200,
+                borderRadius: pw.BorderRadius.circular(modern ? 0 : 6))
+            : modern
+                ? pw.BoxDecoration(
+                    color: pal.tint, border: pw.Border.all(color: orange))
+                : pw.BoxDecoration(
+                    color: pal.main,
+                    borderRadius: pw.BorderRadius.circular(6)),
         child: pw.Text('TỔNG CỘNG: ${money(t.sum)}',
-            style: pw.TextStyle(
-                fontSize: 15, fontWeight: pw.FontWeight.bold)),
+            style: t.rounded
+                ? pw.TextStyle(
+                    fontSize: 13, fontWeight: pw.FontWeight.bold)
+                : pw.TextStyle(
+                    fontSize: 15,
+                    color: modern ? pal.ink : PdfColors.white,
+                    fontWeight: pw.FontWeight.bold)),
       ),
       if (t.rounded) ...[
         pw.SizedBox(height: 4),

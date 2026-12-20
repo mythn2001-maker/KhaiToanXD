@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'reminders.dart';
@@ -24,7 +25,7 @@ class Notifier {
           AndroidFlutterLocalNotificationsPlugin>();
 
   static Future<void> init() async {
-    if (_ready) return;
+    if (kIsWeb || _ready) return; // thông báo hẹn giờ chỉ có trên điện thoại
     await _p.initialize(
       settings: const InitializationSettings(
         android: AndroidInitializationSettings('ic_stat_notify'),
@@ -35,16 +36,19 @@ class Notifier {
 
   // Android 13 trở lên cần người dùng cho phép; bản thấp hơn luôn trả về true
   static Future<bool> requestPermission() async {
+    if (kIsWeb) return false;
     await init();
     return await _android?.requestNotificationsPermission() ?? false;
   }
 
   static Future<bool> enabled() async {
+    if (kIsWeb) return false;
     await init();
     return await _android?.areNotificationsEnabled() ?? false;
   }
 
   static Future<void> showTest() async {
+    if (kIsWeb) return;
     await init();
     await _p.show(
       id: 1,
@@ -55,12 +59,14 @@ class Notifier {
   }
 
   static Future<void> clear() async {
+    if (kIsWeb) return;
     await init();
     await _p.cancelAll();
   }
 
   // Xoá lịch cũ rồi đặt lại theo danh sách mới. Trả về số nhắc đã đặt được.
   static Future<int> sync(List<Reminder> plan) async {
+    if (kIsWeb) return 0;
     await init();
     await _p.cancelAll();
     var n = 0;

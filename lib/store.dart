@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'platform/fs.dart';
 import 'models.dart';
 
 // ───────── Đọc danh sách công trình ─────────
@@ -88,7 +89,7 @@ class Store {
   // Gọi sau mỗi lần ghi file thành công (đồng bộ lên máy chủ dùng để biết file nào vừa đổi)
   static void Function(String name, String content)? onWritten;
 
-  File file(String n) => File('${dir.path}/$n');
+  File file(String n) => newFile('${dir.path}/$n');
   Future<bool> exists(String n) => file(n).exists();
 
   Future<String?> read(String n) async {
@@ -123,12 +124,12 @@ class Store {
   static final _snapName = RegExp(r'^([a-z-]+)-(\d{8})-(\d{6})\.json$');
 
   Future<List<SnapshotInfo>> listSnapshots() async {
-    final d = Directory('${dir.path}/snapshots');
+    final d = newDir('${dir.path}/snapshots');
     if (!await d.exists()) return [];
     final out = <SnapshotInfo>[];
     await for (final e in d.list()) {
       if (e is! File) continue;
-      final name = e.path.split(Platform.pathSeparator).last;
+      final name = baseName(e.path);
       final m = _snapName.firstMatch(name);
       if (m == null) continue;
       final dt = m.group(2)!, tm = m.group(3)!;
@@ -154,7 +155,7 @@ class Store {
   Future<void> snapshot(String kind, DateTime now, {int keep = 7}) async {
     final src = file('projects.json');
     if (!await src.exists() || await src.length() < 3) return;
-    final d = Directory('${dir.path}/snapshots');
+    final d = newDir('${dir.path}/snapshots');
     await d.create(recursive: true);
     final base = '${d.path}/$kind-${stamp(now)}.json';
     await src.copy(base);
@@ -186,29 +187,29 @@ class Store {
 
   Future<void> saveCorrupt(String raw, DateTime now,
       {String tag = '', int keep = 5}) async {
-    final d = Directory('${dir.path}/corrupt');
+    final d = newDir('${dir.path}/corrupt');
     await d.create(recursive: true);
-    await File('${d.path}/projects-${stamp(now)}$tag.json').writeAsString(raw);
+    await newFile('${d.path}/projects-${stamp(now)}$tag.json').writeAsString(raw);
     final names = [
       await for (final e in d.list())
         if (e is File) e.path
     ]..sort();
     for (final p in names.reversed.skip(keep)) {
       try {
-        await File(p).delete();
+        await newFile(p).delete();
       } catch (_) {}
     }
   }
 
   Future<String?> latestCorrupt() async {
-    final d = Directory('${dir.path}/corrupt');
+    final d = newDir('${dir.path}/corrupt');
     if (!await d.exists()) return null;
     final names = [
       await for (final e in d.list())
         if (e is File) e.path
     ]..sort();
     if (names.isEmpty) return null;
-    return utf8.decode(await File(names.last).readAsBytes(),
+    return utf8.decode(await newFile(names.last).readAsBytes(),
         allowMalformed: true);
   }
 }

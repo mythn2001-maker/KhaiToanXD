@@ -4,7 +4,10 @@ import 'dart:io';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:flutter/widgets.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'firebase_config.dart';
 import 'models.dart';
@@ -102,18 +105,21 @@ class Cloud extends ChangeNotifier {
     try {
       await Firebase.initializeApp(
           options: FirebaseOptions(
-        apiKey: FirebaseSettings.apiKey,
-        appId: FirebaseSettings.appId,
+        apiKey: kIsWeb ? FirebaseSettings.webApiKey : FirebaseSettings.apiKey,
+        appId: kIsWeb ? FirebaseSettings.webAppId : FirebaseSettings.appId,
         messagingSenderId: FirebaseSettings.messagingSenderId,
         projectId: FirebaseSettings.projectId,
+        authDomain: kIsWeb ? '${FirebaseSettings.projectId}.firebaseapp.com' : null,
         storageBucket: FirebaseSettings.storageBucket.isEmpty
             ? null
             : FirebaseSettings.storageBucket,
       ));
       _auth = FirebaseAuth.instance;
       _db = FirebaseFirestore.instance;
-      _db!.settings = const Settings(
-          persistenceEnabled: true, cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
+      // Trình duyệt: không bật bộ nhớ đệm lâu dài (mở nhiều thẻ cùng lúc dễ lỗi)
+      _db!.settings = Settings(
+          persistenceEnabled: !kIsWeb,
+          cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
       Store.onWritten = _fileWritten;
       _set(s: CloudState.loading);
       _subUser = _auth!.userChanges().listen(_onUser, onError: (e) {
@@ -154,7 +160,30 @@ class Cloud extends ChangeNotifier {
 
   // ───────── Tài khoản ─────────
 
+  // Android: hộp chọn tài khoản Google ngay trong app (không mở trình duyệt, nên không còn
+  // trang lỗi "missing initial state"). Cần điền googleServerClientId trong firebase_config.dart;
+  // để trống hoặc gặp lỗi cấu hình thì quay về cách cũ (mở trình duyệt).
   Future<String?> signInGoogle() => _guard(() async {
+        if (kIsWeb) {
+          await _auth!.signInWithPopup(GoogleAuthProvider());
+          return;
+        }
+        if (FirebaseSettings.googleServerClientId.isNotEmpty) {
+          try {
+            final g = GoogleSignIn(
+                serverClientId: FirebaseSettings.googleServerClientId,
+                scopes: const ['email']);
+            final acc = await g.signIn();
+            if (acc == null) return; // người dùng đóng hộp chọn tài khoản
+            final au = await acc.authentication;
+            await _auth!.signInWithCredential(GoogleAuthProvider.credential(
+                idToken: au.idToken, accessToken: au.accessToken));
+            return;
+          } on PlatformException catch (e) {
+            if (e.code == 'sign_in_canceled') return;
+            // lỗi cấu hình (thiếu SHA-1, sai mã máy khách...): dùng cách cũ
+          }
+        }
         await _auth!.signInWithProvider(GoogleAuthProvider());
       });
 
@@ -176,6 +205,11 @@ class Cloud extends ChangeNotifier {
     _stopSync();
     _tracker.clear();
     await _auth?.signOut();
+    if (!kIsWeb && FirebaseSettings.googleServerClientId.isNotEmpty) {
+      try {
+        await GoogleSignIn().signOut(); // lần sau hiện lại hộp chọn tài khoản
+      } catch (_) {}
+    }
   }
 
   Future<String?> _guard(Future<void> Function() f) async {
@@ -517,7 +551,10 @@ class Cloud extends ChangeNotifier {
         _inflight.remove(name);
       }
     }
-    if (!s.metadata.isFromCache) _gotPhotoIndex = true;
+    if (!s.metadata.isFromCache && !_gotPhotoIndex) {
+      _gotPhotoIndex = true;
+      if (kIsWeb) refreshUi(); // ảnh đang chờ chỉ mục thì vẽ lại để tải
+    }
     _schedulePhotos();
   }
 
@@ -545,7 +582,8 @@ class Cloud extends ChangeNotifier {
           if (await (await host.photoFileFor(n)).exists()) local.add(n);
         }
         final remote = _remotePhotos.keys.toSet();
-        final down = photosToDownload(refs, remote, local);
+        // Bản web chỉ tải ảnh khi cần xem (mỗi lần mở trang bộ nhớ ảo trống, tải hết sẽ tốn lượt đọc)
+        final down = kIsWeb ? <String>[] : photosToDownload(refs, remote, local);
         final up = photosToUpload(refs, remote, local)
             .where((n) => !_inflight.contains(n) && !_skipped.contains(n))
             .toList();
@@ -612,6 +650,19 @@ class Cloud extends ChangeNotifier {
       lastError = _viError(e);
       _set(st: SyncStatus.error);
     }
+  }
+
+  final _fetching = <String, Future<bool>>{};
+
+  // Tải một ảnh từ máy chủ khi cần xem (nếu trong máy chưa có). true nếu ảnh đã sẵn sàng.
+  Future<bool> ensurePhoto(String name) async {
+    final host = _host;
+    if (host == null || !active || !validPhotoName(name)) return false;
+    final f = await host.photoFileFor(name);
+    if (await f.exists()) return true;
+    if (!_remotePhotos.containsKey(name)) return false;
+    return _fetching[name] ??=
+        _downloadPhoto(name).whenComplete(() => _fetching.remove(name));
   }
 
   Future<bool> _downloadPhoto(String name) async {

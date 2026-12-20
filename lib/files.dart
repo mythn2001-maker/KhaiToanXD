@@ -1,7 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'platform/fs.dart';
 import 'package:share_plus/share_plus.dart';
 
 const native = MethodChannel('app/native');
@@ -65,6 +66,22 @@ String shareNameOf(String name) {
 // Hỏi người dùng: lưu vào máy hay chia sẻ
 Future<void> saveOrShare(
     BuildContext context, List<int> bytes, String name, String mime) async {
+  if (kIsWeb) {
+    // Trình duyệt: tải thẳng về máy (thư mục Tải xuống), không có hộp chia sẻ
+    try {
+      downloadBytes(name, bytes, mime);
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Đã tải $name về máy')));
+      }
+    } catch (e) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Không tải được: $e')));
+      }
+    }
+    return;
+  }
   final save = await showModalBottomSheet<bool>(
     context: context,
     builder: (c) => SafeArea(
@@ -85,9 +102,9 @@ Future<void> saveOrShare(
     // Ghi file thật đúng tên để app nhận (Zalo...) không đổi thành mã ngẫu nhiên
     // Lưu vào máy giữ nguyên tên có dấu; chia sẻ dùng tên không dấu để Zalo không đổi tên
     final outName = save ? name : shareNameOf(name);
-    final dir = Directory('${(await getTemporaryDirectory()).path}/out');
+    final dir = newDir('${(await tempDir()).path}/out');
     await dir.create(recursive: true);
-    final f = await File('${dir.path}/$outName').writeAsBytes(bytes);
+    final f = await newFile('${dir.path}/$outName').writeAsBytes(bytes);
     if (!save) {
       // Chia sẻ qua thư mục Tải xuống để app nhận đọc đúng tên file
       final done = await native.invokeMethod<bool>(
@@ -114,12 +131,13 @@ Future<void> saveOrShare(
 // Dọn file báo giá đã xuất ra thư mục Tải xuống của app. days = 0: dọn hết.
 // Trả về số file đã xoá. File người dùng tự chọn nơi lưu thì không đụng tới.
 Future<int> cleanExports({int days = 0}) async {
+  if (kIsWeb) return 0;
   var n = 0;
   try {
     n = await native.invokeMethod<int>('cleanExports', {'days': days}) ?? 0;
   } catch (_) {}
   try {
-    final tmp = Directory('${(await getTemporaryDirectory()).path}/out');
+    final tmp = newDir('${(await tempDir()).path}/out');
     if (await tmp.exists()) await tmp.delete(recursive: true);
   } catch (_) {}
   return n;

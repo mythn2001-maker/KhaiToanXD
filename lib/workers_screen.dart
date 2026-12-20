@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'settings_store.dart';
@@ -51,7 +52,8 @@ class _WorkersState extends State<WorkersScreen> {
         title: const Text('Thầu / thợ'),
         content: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            TextButton.icon(
+            if (!kIsWeb)
+              TextButton.icon(
                 icon: const Icon(Icons.contacts),
                 label: const Text('Chọn từ danh bạ điện thoại'),
                 onPressed: () async {

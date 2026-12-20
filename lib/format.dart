@@ -33,18 +33,24 @@ String dmy(String iso) {
   return d == null ? 'Chưa chọn' : dmyDate(d);
 }
 
-// Chia tổng tiền theo các đợt: làm tròn đến nghìn đồng.
-// Nếu tổng tỷ lệ đúng 100% thì đợt cuối nhận phần còn lại để cộng lại khớp tổng.
+// Chia tổng tiền theo các đợt: mỗi đợt làm tròn đến `step` (mặc định 100.000 đ).
+// Nếu tổng tỷ lệ đúng 100% thì đợt cuối nhận phần còn lại (cộng dồn phần lệch do làm tròn)
+// để cộng lại khớp tổng.
+const payRoundStep = 100000.0;
+
 double roundK(double v) => (v / 1000).round() * 1000.0;
 
-List<double> splitPayments(double total, List<double> pcts) {
+List<double> splitPayments(double total, List<double> pcts,
+    {double step = payRoundStep}) {
   final full = pcts.isNotEmpty &&
       (pcts.fold(0.0, (a, b) => a + b) - 100).abs() < 0.001;
   final out = <double>[];
   var used = 0.0;
   for (var i = 0; i < pcts.length; i++) {
     final last = i == pcts.length - 1;
-    final v = (full && last) ? total - used : roundK(total * pcts[i] / 100);
+    final v = (full && last)
+        ? total - used
+        : (total * pcts[i] / 100 / step).round() * step;
     out.add(v);
     used += v;
   }

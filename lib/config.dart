@@ -1,6 +1,15 @@
 import 'dart:convert';
-// 6 đợt thanh toán thi công mặc định (từ v3.5)
+// 7 đợt thanh toán thi công mặc định (từ v4.3): 15-15-30-15-15-7-3
 const _payBuild = 'Ngay sau khi ký hợp đồng thi công;15\n'
+    'Sau khi hoàn thành thi công phần móng;15\n'
+    'Chia đều theo tiến độ đổ bê tông các sàn lầu & mái;30\n'
+    'Hoàn thành xây tô tường bao, tường ngăn & đi ống điện nước âm tường, chống thấm;15\n'
+    'Hoàn thành ốp lát, sơn nước, lắp đặt thiết bị hoàn thiện;15\n'
+    'Nghiệm thu, bàn giao công trình đưa vào sử dụng;7\n'
+    'Thanh lý hợp đồng sau khi hết thời hạn bảo hành 12 tháng;3';
+
+// Mặc định của v3.5 đến v4.2 (6 đợt 15-15-25-25-15-5): gặp đúng chuỗi này thì đổi sang mặc định mới
+const _payBuildV35 = 'Ngay sau khi ký hợp đồng thi công;15\n'
     'Sau khi hoàn thành thi công phần móng;15\n'
     'Chia đều theo tiến độ đổ bê tông các sàn lầu & mái;25\n'
     'Hoàn thành xây tô tường bao, tường ngăn & chống thấm;25\n'
@@ -22,7 +31,7 @@ const _payBuildOld =
 // Bản 5 đợt của v2.x, hoặc bản 6 đợt 15-15-25-25-15-5 của v3.x (chỉ khác cách viết câu chữ)
 bool _isOldPay(String? t) {
   if (t == null) return false;
-  if (t == _payBuildOld || t == _payBuildV34) return true;
+  if (t == _payBuildOld || t == _payBuildV34 || t == _payBuildV35) return true;
   final pct = [for (final e in parsePayments(t)) e.value];
   return pct.length == 6 &&
       const [15, 15, 25, 25, 15, 5]

@@ -25,6 +25,38 @@ IconData cloudIcon(Cloud c) {
   }
 }
 
+// Nút Tài khoản ở thanh trên: hình người dùng, kèm chấm nhỏ báo trạng thái đồng bộ
+Widget cloudAccountIcon(BuildContext context, Cloud c) {
+  final signedIn = c.state == CloudState.ready;
+  Color? dot;
+  if (signedIn) {
+    dot = switch (c.status) {
+      SyncStatus.synced => Colors.green.shade600,
+      SyncStatus.pending => Colors.orange,
+      SyncStatus.offline => Colors.grey,
+      SyncStatus.error => Colors.red,
+    };
+  } else if (c.state == CloudState.loading) {
+    dot = Colors.orange;
+  }
+  return Stack(clipBehavior: Clip.none, children: [
+    Icon(signedIn ? Icons.account_circle : Icons.account_circle_outlined),
+    if (dot != null)
+      Positioned(
+        right: -1,
+        bottom: -1,
+        child: Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+              color: dot,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 1.5)),
+        ),
+      ),
+  ]);
+}
+
 String cloudTip(Cloud c) {
   switch (c.state) {
     case CloudState.off:

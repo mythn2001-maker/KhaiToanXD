@@ -35,19 +35,19 @@ String allText(ContractDoc d) => [
 void main() {
   final d1 = DateTime(2026, 12, 18), d2 = DateTime(2027, 3, 5);
 
-  test('đợt thanh toán mặc định: thi công 6 đợt, thiết kế 2 đợt, đều đủ 100%', () {
+  test('đợt thanh toán mặc định: thi công 7 đợt, thiết kế 2 đợt, đều đủ 100%', () {
     final b = parsePayments(cfg.text['Đợt thanh toán']!);
-    expect([for (final e in b) e.value], [15, 15, 25, 25, 15, 5]);
+    expect([for (final e in b) e.value], [15, 15, 30, 15, 15, 7, 3]);
     expect(cfg.paymentSum(), 100);
     expect(parsePayments(cfg.text['Đợt thanh toán thiết kế']!).length, 2);
     expect(cfg.paymentSum('Đợt thanh toán thiết kế'), 100);
   });
 
-  test('cấu hình cũ 5 đợt mặc định được chuyển sang 6 đợt, bản tự sửa được giữ', () {
+  test('cấu hình cũ 5 đợt mặc định được chuyển sang 7 đợt, bản tự sửa được giữ', () {
     const old =
         'Ký hợp đồng;20\nXong móng;20\nXong phần thô;30\nXong hoàn thiện;25\nBàn giao;5';
     final a = Config()..load({'text': {'Đợt thanh toán': old}});
-    expect(parsePayments(a.text['Đợt thanh toán']!).length, 6);
+    expect(parsePayments(a.text['Đợt thanh toán']!).length, 7);
     final b = Config()..load({'text': {'Đợt thanh toán': 'Ký;60\nXong;40'}});
     expect(b.text['Đợt thanh toán'], 'Ký;60\nXong;40');
   });
@@ -55,9 +55,9 @@ void main() {
   test('payPlan chia tiền theo đợt và cộng lại đúng tổng', () {
     final pr = sample();
     final plan = payPlan(pr, false);
-    expect(plan.length, 6);
+    expect(plan.length, 7);
     expect([for (final s in plan) s.amount],
-        [45000000, 45000000, 75000000, 75000000, 45000000, 15000000]);
+        [45000000, 45000000, 90000000, 45000000, 45000000, 21000000, 9000000]);
     expect(plan.fold<double>(0, (a, s) => a + s.amount), pr.buildPayable);
     expect(plan.first.key, 'TC:0');
   });
@@ -123,15 +123,16 @@ void main() {
     expect(doc.clauses.length, 6);
   });
 
-  test('hợp đồng thi công: 6 đợt, bảo hành 12 tháng, tổng khớp báo giá', () {
+  test('hợp đồng thi công: 7 đợt, bảo hành 12 tháng, tổng khớp báo giá', () {
     final pr = sample();
     final doc = buildContract(pr, co(), false, d1);
     final all = allText(doc);
-    for (var i = 1; i <= 6; i++) {
+    for (var i = 1; i <= 7; i++) {
       expect(all.contains('Đợt $i ('), true);
     }
     expect(all.contains('Đợt 1 (15%): 45.000.000 đ'), true);
-    expect(all.contains('Đợt 6 (5%): 15.000.000 đ'), true);
+    expect(all.contains('Đợt 6 (7%): 21.000.000 đ'), true);
+    expect(all.contains('Đợt 7 (3%): 9.000.000 đ'), true);
     expect(all.contains('chống thấm và phần hoàn thiện do Bên B thực hiện: 12 tháng'), true);
     final value = doc.clauses.firstWhere((c) => c.rows.isNotEmpty);
     expect(value.rows.last.last, money(pr.buildPayable).replaceAll(' đ', ''));

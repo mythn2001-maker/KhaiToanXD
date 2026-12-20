@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:url_launcher/url_launcher.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'models.dart';
@@ -87,52 +89,61 @@ Widget sectionTitle(BuildContext context, String t, {Widget? action}) =>
       ]),
     );
 
-Widget moneyRow(String a, String b, {bool bold = false, Color? color}) {
+// Một dòng "nhãn ... số tiền". Nhãn dài thì tự xuống dòng trong phần của nó,
+// số tiền luôn nằm gọn một dòng bên phải (không bị đẩy ra ngoài).
+Widget moneyRow(String a, String b,
+    {bool bold = false, Color? color, FontWeight? weight}) {
   final st = TextStyle(
       fontSize: bold ? 18 : 15,
-      fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+      fontWeight: weight ?? (bold ? FontWeight.bold : FontWeight.normal),
       color: color);
-  // Nhãn dài thì tự xuống dòng; số tiền luôn nằm gọn trong khung (thu nhỏ nếu cần), không bị lấn ra ngoài
   return Padding(
     padding: const EdgeInsets.symmetric(vertical: 3),
-    child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(child: Text(a, style: st)),
-      const SizedBox(width: 8),
-      Flexible(
-        flex: 2,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Text(b, style: st, maxLines: 1, softWrap: false),
-        ),
-      ),
+      const SizedBox(width: 12),
+      Text(b, style: st, maxLines: 1, softWrap: false),
     ]),
   );
 }
 
-// Dòng nổi bật (nền cam nhạt, chữ đậm) để dễ phân biệt các mục chính
-Widget highlightRow(String a, String b) {
-  const st = TextStyle(
-      fontSize: 16, fontWeight: FontWeight.bold, color: Color(0xFFB45309));
-  return Container(
-    margin: const EdgeInsets.symmetric(vertical: 3),
-    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-    decoration: BoxDecoration(
-        color: const Color(0xFFFFEFE4), borderRadius: BorderRadius.circular(8)),
-    child: Row(children: [
-      Expanded(child: Text(a, style: st)),
-      const SizedBox(width: 8),
-      Flexible(
-        flex: 2,
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerRight,
-          child: Text(b, style: st, maxLines: 1, softWrap: false),
-        ),
+// Dòng nhấn mạnh: nhãn trên một dòng riêng, số tiền lớn ngay bên dưới (dùng cho nhãn dài
+// như "GIÁ TRỊ HỢP ĐỒNG (LÀM TRÒN)"), có thể kèm dòng chú thích nhỏ (bằng chữ).
+Widget moneyStack(String label, String value, {String? note, Color? color}) {
+  return Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label,
+          style: TextStyle(
+              fontSize: 15, fontWeight: FontWeight.bold, color: color)),
+      const SizedBox(height: 2),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Text(value,
+            maxLines: 1,
+            softWrap: false,
+            style: TextStyle(
+                fontSize: 24, fontWeight: FontWeight.w800, color: color)),
       ),
+      if (note != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(note, style: const TextStyle(fontSize: 13)),
+        ),
     ]),
   );
 }
+
+// Dòng thu/chi dạng ô nền cam nhạt, chữ đậm (mục Dòng tiền)
+Widget moneyRowTint(String a, String b) => Container(
+      margin: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+      decoration: BoxDecoration(
+          color: const Color(0xFFFFEFE4),
+          borderRadius: BorderRadius.circular(8)),
+      child: moneyRow(a, b, weight: FontWeight.bold),
+    );
 
 Future<String?> askText(BuildContext context, String title, String label,
     [String init = '']) {
@@ -248,6 +259,12 @@ Widget callButtons(BuildContext context, String phone) {
       return;
     }
     try {
+      if (kIsWeb) {
+        // Trên máy tính: mở liên kết gọi điện hoặc trang Zalo
+        final uri = Uri.parse(method == 'dial' ? 'tel:$n' : 'https://zalo.me/$n');
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+        return;
+      }
       await const MethodChannel('app/native').invokeMethod(method, {'phone': n});
     } on PlatformException catch (e) {
       m.showSnackBar(SnackBar(content: Text('Không mở được: ${e.message}')));

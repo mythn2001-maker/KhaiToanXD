@@ -30,9 +30,18 @@ void main() {
       final a = splitPayments(total, [20, 20, 30, 25, 5]);
       expect(a.fold(0.0, (x, y) => x + y), total);
     });
-    test('đợt đầu làm tròn nghìn đồng', () {
+    test('các đợt (trừ đợt cuối) làm tròn trăm nghìn đồng', () {
       final a = splitPayments(1234567891, [20, 20, 30, 25, 5]);
-      expect(a[0] % 1000, 0);
+      for (var i = 0; i < a.length - 1; i++) {
+        expect(a[i] % 100000, 0);
+      }
+    });
+    test('phần lệch do làm tròn dồn vào đợt cuối', () {
+      final a = splitPayments(464700000, [15, 15, 30, 15, 15, 7, 3]);
+      expect(a.take(6).toList(),
+          [69700000, 69700000, 139400000, 69700000, 69700000, 32500000]);
+      expect(a.last, 464700000 - a.take(6).fold(0.0, (x, y) => x + y));
+      expect(a.fold(0.0, (x, y) => x + y), 464700000);
     });
     test('chia 3 phần lẻ vẫn khớp', () {
       final a = splitPayments(1000000, [34, 33, 33]);

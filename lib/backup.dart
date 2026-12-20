@@ -2,7 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'package:archive/archive_io.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'platform/fs.dart';
 import 'package:file_selector/file_selector.dart';
 import 'package:share_plus/share_plus.dart';
 import 'config.dart';
@@ -14,7 +15,7 @@ import 'settings_store.dart';
 // Không nạp toàn bộ ảnh vào bộ nhớ nên nhiều trăm ảnh vẫn an toàn.
 Future<void> writeBackupZip(
     String path, Map<String, dynamic> data, Map<String, File> photos) async {
-  final dataFile = File('$path.data.tmp');
+  final dataFile = newFile('$path.data.tmp');
   await dataFile.writeAsString(jsonEncode(data));
   final enc = ZipFileEncoder()..create(path);
   try {
@@ -32,12 +33,8 @@ Future<void> writeBackupZip(
 
 Future<void> exportBackup(List<Project> projects, Company co) async {
   final st = await openStore();
-  final tmp = Directory('${(await getTemporaryDirectory()).path}/backup');
-  if (await tmp.exists()) await tmp.delete(recursive: true);
-  await tmp.create(recursive: true);
   final d = DateTime.now();
-  final path =
-      '${tmp.path}/khaitoan-${d.year}${two(d.month)}${two(d.day)}.zip';
+  final zipName = 'khaitoan-${d.year}${two(d.month)}${two(d.day)}.zip';
   final photos = <String, File>{};
   for (final pr in projects) {
     for (final name in [
@@ -49,14 +46,31 @@ Future<void> exportBackup(List<Project> projects, Company co) async {
       if (await f.exists()) photos[name.split('/').last] = f;
     }
   }
-  await writeBackupZip(path, {
+  final data = {
     'app': 'khaitoanxd',
     'format': 2,
     'workers': await loadWorkers(st),
     'company': co.toJson(),
     'config': cfg.toJson(),
     'projects': projects.map((e) => e.toJson()).toList(),
-  }, photos);
+  };
+  if (kIsWeb) {
+    // Trình duyệt: ghép file .zip trong bộ nhớ rồi tải về máy
+    final zip = Archive();
+    final jsonBytes = utf8.encode(jsonEncode(data));
+    zip.addFile(ArchiveFile('data.json', jsonBytes.length, jsonBytes));
+    for (final e in photos.entries) {
+      final b = await e.value.readAsBytes();
+      zip.addFile(ArchiveFile('photos/${e.key}', b.length, b));
+    }
+    downloadBytes(zipName, ZipEncoder().encode(zip)!, 'application/zip');
+    return;
+  }
+  final tmp = newDir('${(await tempDir()).path}/backup');
+  if (await tmp.exists()) await tmp.delete(recursive: true);
+  await tmp.create(recursive: true);
+  final path = '${tmp.path}/$zipName';
+  await writeBackupZip(path, data, photos);
   await SharePlus.instance.share(ShareParams(
       files: [XFile(path, mimeType: 'application/zip')]));
 }
@@ -64,6 +78,10 @@ Future<void> exportBackup(List<Project> projects, Company co) async {
 // Xuất bản sao dữ liệu thô khi app từng đọc lỗi, để cứu dữ liệu
 Future<void> exportRawText(String text) async {
   final bytes = Uint8List.fromList(utf8.encode(text));
+  if (kIsWeb) {
+    downloadBytes('khaitoan-du-lieu-loi.json', bytes, 'application/json');
+    return;
+  }
   await SharePlus.instance.share(ShareParams(
     files: [XFile.fromData(bytes, mimeType: 'application/json')],
     fileNameOverrides: ['khaitoan-du-lieu-loi.json'],

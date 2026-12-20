@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'platform/fs.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'log_section.dart';
@@ -94,8 +95,8 @@ class _ListState extends State<ListScreen>
 
   Future<void> _load() async {
     prefs = await SharedPreferences.getInstance();
-    final root = await getApplicationDocumentsDirectory();
-    final st = Store(Directory('${root.path}/data'));
+    final root = await docsDir();
+    final st = Store(newDir('${root.path}/data'));
     store = st;
     saver = Saver(st, onError: (e) => _msg('Không ghi được dữ liệu: $e'));
 
@@ -185,6 +186,7 @@ class _ListState extends State<ListScreen>
     // Dữ liệu đọc lỗi thì không đồng bộ, kẻo đưa bản thiếu lên máy chủ.
     if (skipped == 0 && !fromBackup && _unsavedRaw == null) {
       Cloud.I.addListener(_cloudChanged);
+      photoFetcher = Cloud.I.ensurePhoto;
       Cloud.I.init(prefs!, st, this);
     }
     cleanExports(days: 7).catchError((_) => 0); // file xuất quá 7 ngày
@@ -239,11 +241,13 @@ class _ListState extends State<ListScreen>
     if (!mounted) return;
     setState(() {});
     // Lần đầu có thể đăng nhập: mở màn hình đăng nhập một lần
+    // Bản web không lưu dữ liệu trong trình duyệt nên luôn cần đăng nhập
+    if (Cloud.I.state == CloudState.ready) _prompted = false;
     if (Cloud.I.state == CloudState.signedOut &&
         !_prompted &&
-        !(prefs?.getBool('cloud_prompted') ?? false)) {
+        (kIsWeb || !(prefs?.getBool('cloud_prompted') ?? false))) {
       _prompted = true;
-      prefs?.setBool('cloud_prompted', true);
+      if (!kIsWeb) prefs?.setBool('cloud_prompted', true);
       _go(const CloudScreen());
     }
   }
@@ -336,6 +340,10 @@ class _ListState extends State<ListScreen>
 
   // Bật tắt nhắc việc, chọn giờ nhắc, gửi thông báo thử
   Future<void> _reminders() async {
+    if (kIsWeb) {
+      _msg('Nhắc việc bằng thông báo chỉ có trên điện thoại. Bản web không có thông báo.');
+      return;
+    }
     var on = prefs?.getBool('rem_on') ?? false;
     var hour = prefs?.getInt('rem_hour') ?? 8;
     await showDialog<void>(
@@ -796,12 +804,12 @@ class _ListState extends State<ListScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Khái toán'),
+        // Bỏ chữ tiêu đề: thanh có 6 nút nên chữ bị cắt thành "Khái..."
         leading: ListenableBuilder(
           listenable: Cloud.I,
           builder: (context, _) => IconButton(
             tooltip: cloudTip(Cloud.I),
-            icon: Icon(cloudIcon(Cloud.I)),
+            icon: cloudAccountIcon(context, Cloud.I),
             onPressed: loaded ? () => _go(const CloudScreen()) : null,
           ),
         ),
