@@ -1,3 +1,9 @@
+import 'config.dart';
+import 'format.dart';
+import 'models.dart';
+import 'pdf_style.dart';
+import 'quote_terms.dart';
+import 'quote_calc.dart';
 import 'dart:convert';
 import 'dart:typed_data';
 import 'contract.dart';
@@ -5,6 +11,8 @@ import 'zip_lite.dart';
 
 // Xuất hợp đồng ra Word (.docx) từ cùng nội dung ContractDoc với bản PDF,
 // để người dùng chỉnh sửa tiếp trong Word. Không cần thư viện ngoài.
+
+part 'quote_docx.dart';
 
 const docxMime =
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -183,7 +191,7 @@ String _logoRun(PicInfo im) {
 bool _subHeading(String l) => RegExp(r'^\d+\.\d+\.').hasMatch(l) && l.endsWith(':');
 
 Map<String, List<int>> docxParts(ContractDoc d,
-    {String accent = '1F2937', String company = '', List<int>? logo}) {
+    {String accent = '1F2937', String company = '', List<int>? logo, String? raw}) {
   final img = logo == null ? null : imageInfo(logo);
   final body = StringBuffer();
   if (img != null) {
@@ -226,13 +234,9 @@ Map<String, List<int>> docxParts(ContractDoc d,
         'Sau khi bàn bạc, thỏa thuận, hai bên thống nhất ký kết hợp đồng với các điều khoản sau:',
         before: 160));
 
-  if (d.table.isNotEmpty) {
-    body.write(_grid(const ['TT', 'Hạng mục', 'Giá trị'], d.table,
-        const [700, 5554, 3100], accent));
-  }
   for (var i = 0; i < d.clauses.length; i++) {
     final c = d.clauses[i];
-    body.write(_p(d.plain ? c.title : 'ĐIỀU ${i + 1}: ${c.title}',
+    body.write(_p('ĐIỀU ${i + 1}: ${c.title}',
         bold: true, color: accent, before: 200, after: 60, align: 'left', keepNext: true));
     for (final l in c.lines) {
       final t = l.trimLeft();
@@ -288,7 +292,7 @@ Map<String, List<int>> docxParts(ContractDoc d,
       'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
       'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"';
   final document = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
-      '<w:document $ns><w:body>$body'
+      '<w:document $ns><w:body>${raw ?? body}'
       '<w:sectPr><w:footerReference w:type="default" r:id="rId2"/>'
       '<w:pgSz w:w="11906" w:h="16838"/>'
       '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1418" w:header="567" w:footer="567" w:gutter="0"/>'

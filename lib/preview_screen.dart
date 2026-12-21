@@ -1,6 +1,4 @@
-import 'quote_doc.dart';
 import 'docx_export.dart';
-import 'dart:convert';
 import 'zoom_view.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
@@ -118,9 +116,7 @@ class _PreviewState extends State<PreviewScreen> {
     widget.onSave();
     setState(() {});
     final co = widget.company;
-    final bytes = buildDocx(buildQuoteDoc(pr, co, widget.design),
-        company: co.name,
-        logo: co.logo.isEmpty ? null : base64Decode(co.logo));
+    final bytes = buildQuoteDocx(pr, co, design: widget.design);
     final kind = widget.design ? 'thiết kế' : 'thi công';
     await saveOrShare(context, bytes,
         fileName('Báo giá $kind - ${pr.title}', 'docx'), docxMime);

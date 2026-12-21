@@ -1,7 +1,7 @@
 name: xaydung_calc
 description: Khái toán XD - báo giá thiết kế, thi công và quản lý công trình.
 publish_to: none
-version: 5.2.0+38
+version: 5.2.1+39
 
 environment:
   sdk: '>=3.10.0 <4.0.0'
