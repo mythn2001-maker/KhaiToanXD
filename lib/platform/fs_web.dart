@@ -38,3 +38,5 @@ void downloadBytes(String name, List<int> bytes, String mime) {
   a.remove();
   web.URL.revokeObjectURL(url);
 }
+
+void reloadPage() => web.window.location.reload();

@@ -43,7 +43,7 @@ void removeWithUndo<T>(
   changed();
   final m = ScaffoldMessenger.of(context);
   m.clearSnackBars();
-  m.showSnackBar(SnackBar(
+  m.showSnackBar(SnackBar( showCloseIcon: true,
     content: const Text('Đã xoá'),
     persist: false,
     duration: const Duration(seconds: 4),

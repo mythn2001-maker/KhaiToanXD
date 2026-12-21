@@ -43,8 +43,8 @@ class _SettingsState extends State<SettingsScreen> {
   Future<void> _pickLogo() async {
     final x = await ImagePicker().pickImage(
         source: ImageSource.gallery,
-        maxWidth: 600,
-        maxHeight: 600,
+        maxWidth: 400,
+        maxHeight: 400,
         imageQuality: 90);
     if (x == null) return;
     co.logo = base64Encode(await x.readAsBytes());

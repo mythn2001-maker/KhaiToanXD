@@ -1,3 +1,5 @@
+import 'layout.dart';
+import 'zoom_view.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart' show PdfColor;
@@ -390,8 +392,8 @@ class _ContractTabState extends State<_ContractTab> {
     final miss = missingInfo(pr, co, design);
     final c = contractOf(pr, design);
     final sum = paySumOf(t['pay'] ?? '');
-    return ListView(padding: const EdgeInsets.all(16), children: [
-      Card(
+    return adaptiveList(context, const EdgeInsets.all(16), [
+      Side(Card(
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -412,9 +414,9 @@ class _ContractTabState extends State<_ContractTab> {
               ),
           ]),
         ),
-      ),
+      )),
       if (miss.isNotEmpty)
-        Card(
+        Side(Card(
           color: Colors.amber.shade50,
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -428,7 +430,7 @@ class _ContractTabState extends State<_ContractTab> {
                   style: TextStyle(fontSize: 12.5)),
             ]),
           ),
-        ),
+        )),
       sectionTitle(context, 'Các bên và công trình',
           action: TextButton.icon(
               icon: const Icon(Icons.edit),
@@ -619,11 +621,12 @@ class _PreviewState extends State<ContractPreviewScreen> {
               style: const TextStyle(fontSize: 12.5)),
         ),
         Expanded(
-          child: PdfPreview(
+          child: ZoomView(builder: (w) => PdfPreview(
+                maxPageWidth: w,
               key: ValueKey(version),
               useActions: false,
               build: (_) =>
-                  buildContractPdf(pr, widget.company, design: design)),
+                  buildContractPdf(pr, widget.company, design: design))),
         ),
       ]),
     );

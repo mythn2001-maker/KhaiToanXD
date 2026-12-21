@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'cloud.dart';
 import 'ui.dart';
 
@@ -79,6 +81,8 @@ String cloudTip(Cloud c) {
   }
 }
 
+const _webUrl = 'https://khai-toan-xd.web.app';
+
 class CloudScreen extends StatefulWidget {
   const CloudScreen({super.key});
   @override
@@ -93,6 +97,24 @@ class _CloudScreenState extends State<CloudScreen> {
   String? msg;
 
   Cloud get c => Cloud.I;
+
+  Future<void> _rename() async {
+    var name = c.displayName;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Tên người dùng'),
+        content: TextFormField(
+            initialValue: name, autofocus: true, onChanged: (v) => name = v),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Huỷ')),
+          FilledButton(
+              onPressed: () => Navigator.pop(d, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _run(() => c.rename(name), ok: 'Đã lưu tên');
+  }
 
   Future<void> _run(Future<String?> Function() f, {String? ok}) async {
     setState(() {
@@ -197,8 +219,12 @@ class _CloudScreenState extends State<CloudScreen> {
       Card(
         child: ListTile(
           leading: Icon(cloudIcon(c), color: brand),
-          title: Text(c.email.isEmpty ? 'Tài khoản' : c.email),
-          subtitle: Text(cloudTip(c)),
+          title: Text(c.displayName.isEmpty ? 'Chưa đặt tên' : c.displayName),
+          subtitle: Text('${c.email}\n${cloudTip(c)}'),
+          trailing: IconButton(
+              tooltip: 'Sửa tên',
+              icon: const Icon(Icons.edit),
+              onPressed: _rename),
         ),
       ),
       if (c.photosPending > 0)
@@ -215,9 +241,32 @@ class _CloudScreenState extends State<CloudScreen> {
       _info('Dữ liệu của tài khoản này (công trình, hệ số/đơn giá, thông tin công ty, '
           'danh bạ thợ) tự đồng bộ giữa các thiết bị đăng nhập cùng tài khoản. '
           'Mỗi tài khoản có dữ liệu riêng, không liên quan đến tài khoản khác.\n\n'
-          'Ảnh biên lai và ảnh nhật ký cũng được đồng bộ. Ảnh chụp xong tự gửi lên khi có mạng, '
-          'máy khác tự tải về. Ảnh không còn công trình nào dùng sẽ được dọn khỏi máy chủ '
-          'sau 7 ngày.'),
+          'Ảnh biên lai và ảnh nhật ký chỉ lưu trên điện thoại đã chụp, không đồng bộ. '
+          'Nhớ xuất file sao lưu định kỳ để không mất ảnh.'),
+      Card(
+        child: ListTile(
+          leading: const Icon(Icons.computer, color: brand),
+          title: const Text('Dùng trên máy tính'),
+          subtitle: const Text(_webUrl),
+          trailing: Wrap(children: [
+            IconButton(
+                tooltip: 'Sao chép link',
+                icon: const Icon(Icons.copy),
+                onPressed: () async {
+                  await Clipboard.setData(const ClipboardData(text: _webUrl));
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Đã sao chép link')));
+                  }
+                }),
+            IconButton(
+                tooltip: 'Chia sẻ (Zalo...)',
+                icon: const Icon(Icons.share),
+                onPressed: () =>
+                    SharePlus.instance.share(ShareParams(text: _webUrl))),
+          ]),
+        ),
+      ),
       OutlinedButton.icon(
           icon: const Icon(Icons.logout),
           onPressed: () async {

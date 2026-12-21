@@ -25,6 +25,10 @@ if "pdf.min.js" not in s or 'lang="vi"' not in s:
     sys.exit("Không vá được index.html")
 open(p, "w", encoding="utf-8").write(s)
 
+# --- logo
+import shutil
+shutil.copytree("web_res", root, dirs_exist_ok=True)
+
 # --- manifest.json
 p = f"{root}/manifest.json"
 m = json.load(open(p, encoding="utf-8"))

@@ -26,7 +26,9 @@ Future<void> deleteReceiptPhoto(String name) async {
   } catch (_) {}
 }
 
-Widget receiptThumb(String photo, {double size = 44}) => FutureBuilder<File>(
+Widget receiptThumb(String photo, {double size = 44}) => kIsWeb
+    ? const SizedBox.shrink()
+    : FutureBuilder<File>(
       future: photoFileReady(photo),
       builder: (_, s) => ClipRRect(
         borderRadius: BorderRadius.circular(6),
@@ -408,7 +410,7 @@ class MoneySection extends StatelessWidget {
           ]),
         ),
       ),
-      Wrap(spacing: 6, children: [
+      if (!kIsWeb) Wrap(spacing: 6, children: [
         ActionChip(
             avatar: const Icon(Icons.receipt_long),
             label: const Text('Chụp biên lai'),

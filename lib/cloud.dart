@@ -1,3 +1,4 @@
+import 'platform/fs.dart' show reloadPage;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -15,6 +16,9 @@ import 'store.dart';
 import 'sync_logic.dart';
 
 // Màn hình danh sách (nơi giữ dữ liệu trong bộ nhớ) cung cấp cho lớp đồng bộ
+// Tạm tắt đồng bộ ảnh: ảnh chỉ nằm trên điện thoại đã chụp. Đặt true để bật lại.
+const bool photoSync = false;
+
 abstract class CloudHost {
   List<Project> get projects;
   void addProject(Project p);
@@ -116,9 +120,10 @@ class Cloud extends ChangeNotifier {
       ));
       _auth = FirebaseAuth.instance;
       _db = FirebaseFirestore.instance;
-      // Trình duyệt: không bật bộ nhớ đệm lâu dài (mở nhiều thẻ cùng lúc dễ lỗi)
+      // Bộ nhớ đệm giảm lượt đọc; trên web dùng chung được giữa nhiều thẻ
       _db!.settings = Settings(
-          persistenceEnabled: !kIsWeb,
+          persistenceEnabled: true,
+          webPersistentTabManager: WebPersistentMultipleTabManager(),
           cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED);
       Store.onWritten = _fileWritten;
       _set(s: CloudState.loading);
@@ -133,6 +138,11 @@ class Cloud extends ChangeNotifier {
   }
 
   Future<void> _onUser(User? u) async {
+    // Đổi tên hiển thị cũng phát sự kiện này: không khởi động lại đồng bộ
+    if (u != null && u.uid == uid && state == CloudState.ready) {
+      notifyListeners();
+      return;
+    }
     _stopSync();
     uid = '';
     if (u == null) {
@@ -201,14 +211,37 @@ class Cloud extends ChangeNotifier {
         await _auth!.sendPasswordResetEmail(email: mail.trim());
       });
 
+  String get displayName => user?.displayName?.trim() ?? '';
+
+  Future<String?> rename(String name) => _guard(() async {
+        await user!.updateDisplayName(name.trim());
+        await user!.reload();
+        notifyListeners();
+      });
+
   Future<void> signOut() async {
     _stopSync();
+    // Web: chỉ xoá bộ nhớ đệm khi mọi thay đổi đã lên máy chủ
+    var sent = false;
+    if (kIsWeb) {
+      try {
+        await _db!.waitForPendingWrites().timeout(const Duration(seconds: 5));
+        sent = true;
+      } catch (_) {}
+    }
     _tracker.clear();
     await _auth?.signOut();
     if (!kIsWeb && FirebaseSettings.googleServerClientId.isNotEmpty) {
       try {
         await GoogleSignIn().signOut(); // lần sau hiện lại hộp chọn tài khoản
       } catch (_) {}
+    }
+    if (sent) {
+      try {
+        await _db!.terminate();
+        await _db!.clearPersistence();
+      } catch (_) {} // còn thẻ khác đang mở
+      reloadPage();
     }
   }
 
@@ -291,6 +324,7 @@ class Cloud extends ChangeNotifier {
         .listen(_onShared, onError: _syncError);
     // Chỉ mục ảnh rất nhẹ (tên, mốc, dung lượng); nội dung ảnh nằm ở bộ sưu tập photodata
     // và chỉ tải khi cần.
+    if (!photoSync) return;
     _subPhotos = _root
         .collection('photos')
         .snapshots(includeMetadataChanges: true)

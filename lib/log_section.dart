@@ -54,10 +54,10 @@ class LogSection extends StatelessWidget {
       Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         sectionTitle(context, 'Nhật ký công trường'),
         Wrap(spacing: 6, children: [
-          ActionChip(
+          if (!kIsWeb) ActionChip(
               label: const Text('Chụp ảnh'),
               onPressed: () => _add(context, ImageSource.camera)),
-          ActionChip(
+          if (!kIsWeb) ActionChip(
               label: const Text('Chọn ảnh'),
               onPressed: () => _add(context, ImageSource.gallery)),
           if (!kIsWeb)
@@ -86,7 +86,7 @@ class LogSection extends StatelessWidget {
           Card(
             key: ObjectKey(pr.logs[i]),
             child: Column(children: [
-              if (pr.logs[i].photo.isNotEmpty)
+              if (!kIsWeb && pr.logs[i].photo.isNotEmpty)
                 FutureBuilder<File>(
                   future: photoFileReady(pr.logs[i].photo),
                   builder: (_, s) => s.data == null

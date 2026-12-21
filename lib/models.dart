@@ -23,6 +23,7 @@ class Project {
   List<Log> logs = [];
   Map<String, double> qty = {}; // khối lượng công tác
   String customer = '', note = '';
+  String companyId = ''; // rỗng: công ty mặc định
   // Thông tin chủ đầu tư và công trình dùng cho hợp đồng
   String idNo = '', idDate = '', idPlace = '', homeAddr = '', email = '';
   String kind = '', scale = '', permit = '';
@@ -183,6 +184,7 @@ class Project {
         'dopt': dopt.toJson(),
         'bopt': bopt.toJson(),
         'budget': budget,
+        'co': companyId,
         'cus': customer,
         'note': note,
         'idn': idNo,
@@ -248,7 +250,7 @@ class Project {
               if (e is Map) DesignService.fromJson(e)
         ]
         ..bcon = jStrMap(j['bcon'])
-        .._design = j['ditems'] is List ? jMaps(j['ditems'], Item.fromJson) : null);
+        .._design = j['ditems'] is List ? jMaps(j['ditems'], Item.fromJson) : null)..companyId = jStr(j['co']);
 
   // Dữ liệu cũ vừa có dịch vụ đang bật vừa có loại thiết kế: bỏ loại (từ v3.5 hai cách tính loại trừ nhau)
   static Project _fixType(Project p) {

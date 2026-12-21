@@ -226,9 +226,13 @@ Map<String, List<int>> docxParts(ContractDoc d,
         'Sau khi bàn bạc, thỏa thuận, hai bên thống nhất ký kết hợp đồng với các điều khoản sau:',
         before: 160));
 
+  if (d.table.isNotEmpty) {
+    body.write(_grid(const ['TT', 'Hạng mục', 'Giá trị'], d.table,
+        const [700, 5554, 3100], accent));
+  }
   for (var i = 0; i < d.clauses.length; i++) {
     final c = d.clauses[i];
-    body.write(_p('ĐIỀU ${i + 1}: ${c.title}',
+    body.write(_p(d.plain ? c.title : 'ĐIỀU ${i + 1}: ${c.title}',
         bold: true, color: accent, before: 200, after: 60, align: 'left', keepNext: true));
     for (final l in c.lines) {
       final t = l.trimLeft();

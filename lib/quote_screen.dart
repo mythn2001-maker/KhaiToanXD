@@ -1,3 +1,4 @@
+import 'layout.dart';
 import 'package:flutter/material.dart';
 import 'settings_store.dart';
 import 'config.dart';
@@ -222,7 +223,7 @@ class _QuoteState extends State<QuoteScreen> {
     _changed();
     msg
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
+      ..showSnackBar(SnackBar( showCloseIcon: true, persist: false, duration: const Duration(seconds: 5),
         content: Text(
             'Đã ${res.replace ? 'thay bằng' : 'thêm'} ${res.picked.length} hạng mục.'),
         action: SnackBarAction(
@@ -285,7 +286,7 @@ class _QuoteState extends State<QuoteScreen> {
           ]),
         ),
       ),
-      body: ListView(padding: const EdgeInsets.all(14), children: [
+      body: adaptiveList(context, const EdgeInsets.all(14), [
         panel([
         sectionTitle(context, 'Diện tích',
             action: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -521,7 +522,7 @@ class _QuoteState extends State<QuoteScreen> {
         ),
         ]),
         const SizedBox(height: 8),
-        Card(
+        Side(Card(
           color: cs.primaryContainer,
           child: Padding(
             padding: const EdgeInsets.all(16),
@@ -556,7 +557,7 @@ class _QuoteState extends State<QuoteScreen> {
                     style: const TextStyle(fontSize: 13)),
             ]),
           ),
-        ),
+        )),
       ]),
     );
   }

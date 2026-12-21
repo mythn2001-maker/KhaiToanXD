@@ -1,3 +1,4 @@
+import 'project_screen.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -12,7 +13,7 @@ import 'models.dart';
 import 'ui.dart';
 import 'quote_screen.dart';
 import 'manage_screen.dart';
-import 'settings_screen.dart';
+import 'companies_screen.dart';
 import 'backup.dart';
 import 'workers_screen.dart';
 import 'config.dart';
@@ -47,7 +48,12 @@ class App extends StatelessWidget {
         // chừa chỗ cho thanh điều hướng của Android ở mọi màn hình
         builder: (c, child) => ColoredBox(
             color: Theme.of(c).scaffoldBackgroundColor,
-            child: SafeArea(top: false, child: child!)),
+            child: SafeArea(
+                top: false,
+                child: Center(
+                    child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1280),
+                        child: child!)))),
         home: const ListScreen(),
       );
 }
@@ -661,7 +667,7 @@ class _ListState extends State<ListScreen>
     if (!mounted) return;
     final m = ScaffoldMessenger.of(context);
     m.clearSnackBars();
-    m.showSnackBar(SnackBar(
+    m.showSnackBar(SnackBar( showCloseIcon: true, persist: false,
       content: Text('Đã xoá "${pr.title}"'),
       duration: const Duration(seconds: 8),
       action: SnackBarAction(
@@ -696,19 +702,21 @@ class _ListState extends State<ListScreen>
         ]),
       );
 
-  Widget _btn(IconData icon, String label, VoidCallback onTap) =>
-      Expanded(
-        child: FilledButton.tonalIcon(
-          onPressed: onTap,
-          icon: Icon(icon, size: 18),
-          label: Text(label),
-          style: FilledButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 4)),
-        ),
-      );
+  Widget _narrow(Widget w) => Center(
+      child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760), child: w));
+
+  void _open(Project pr) => _go(ProjectScreen(project: pr, company: company, onSave: _save, pages: [
+        () => QuoteScreen(project: pr, design: true, company: company.byId(pr.companyId), onSave: _save),
+        () => QuoteScreen(project: pr, design: false, company: company.byId(pr.companyId), onSave: _save),
+        () => ContractScreen(project: pr, company: company.byId(pr.companyId), onSave: _save),
+        () => ManageScreen(project: pr, onSave: _save),
+      ]));
 
   Widget _card(Project pr) => Card(
         margin: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+        child: InkWell(
+        onTap: () => _open(pr),
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
           child: Column(children: [
@@ -780,24 +788,8 @@ class _ListState extends State<ListScreen>
               ]),
             ),
             const SizedBox(height: 10),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Row(children: [
-                _btn(Icons.design_services, 'Thiết kế', () => _go(QuoteScreen(
-                    project: pr, design: true, company: company, onSave: _save))),
-                const SizedBox(width: 8),
-                _btn(Icons.construction, 'Thi công', () => _go(QuoteScreen(
-                    project: pr, design: false, company: company, onSave: _save))),
-                const SizedBox(width: 8),
-                _btn(Icons.assignment, 'Quản lý',
-                    () => _go(ManageScreen(project: pr, onSave: _save))),
-                const SizedBox(width: 8),
-                _btn(Icons.description, 'Hợp đồng', () => _go(ContractScreen(
-                    project: pr, company: company, onSave: _save))),
-              ]),
-            ),
-          ]),
-        ),
+            ]),
+        )),
       );
 
   @override
@@ -812,6 +804,14 @@ class _ListState extends State<ListScreen>
             icon: cloudAccountIcon(context, Cloud.I),
             onPressed: loaded ? () => _go(const CloudScreen()) : null,
           ),
+        ),
+        titleSpacing: 0,
+        title: ListenableBuilder(
+          listenable: Cloud.I,
+          builder: (_, __) => Text(Cloud.I.displayName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13)),
         ),
         actions: [
           PopupMenuButton<String>(
@@ -841,7 +841,7 @@ class _ListState extends State<ListScreen>
             tooltip: 'Hệ số và đơn giá',
             icon: const Icon(Icons.tune),
             onPressed: loaded
-                ? () => _go(ConfigScreen(onSave: _saveConfig))
+                ? () => _go(_narrow(ConfigScreen(onSave: _saveConfig)))
                 : null,
           ),
           IconButton(
@@ -853,7 +853,7 @@ class _ListState extends State<ListScreen>
             tooltip: 'Thông tin công ty',
             icon: const Icon(Icons.business),
             onPressed: () =>
-                _go(SettingsScreen(company: company, onSave: _saveCompany)),
+                _go(_narrow(CompaniesScreen(company: company, onSave: _saveCompany))),
           ),
         ],
       ),
@@ -915,7 +915,13 @@ class _ListState extends State<ListScreen>
                           ),
                       ]),
                     ),
-                    for (final pr in projects.where(_match)) _card(pr),
+                    LayoutBuilder(builder: (_, box) {
+                      final n = box.maxWidth >= 1100 ? 3 : (box.maxWidth >= 720 ? 2 : 1);
+                      return Wrap(children: [
+                        for (final pr in projects.where(_match))
+                          SizedBox(width: box.maxWidth / n, child: _card(pr)),
+                      ]);
+                    }),
                   ],
                 ),
     );

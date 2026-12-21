@@ -203,5 +203,8 @@ int mergeBackup(Backup b, List<Project> cur, Company co) {
     co.phone = b.company.phone;
     co.logo = b.company.logo;
   }
+  for (final o in b.company.others) {
+    if (!co.all.any((e) => e.id == o.id)) co.others.add(o);
+  }
   return n;
 }

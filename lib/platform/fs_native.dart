@@ -4,6 +4,8 @@ import 'package:path_provider/path_provider.dart';
 
 // Bản cho Android: dùng thẳng dart:io và path_provider
 
+void reloadPage() {}
+
 File newFile(String path) => File(path);
 Directory newDir(String path) => Directory(path);
 Future<Directory> docsDir() => getApplicationDocumentsDirectory();

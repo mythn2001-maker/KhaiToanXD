@@ -1,3 +1,7 @@
+import 'quote_doc.dart';
+import 'docx_export.dart';
+import 'dart:convert';
+import 'zoom_view.dart';
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'files.dart';
@@ -109,6 +113,65 @@ class _PreviewState extends State<PreviewScreen> {
     setState(() => version++);
   }
 
+  Future<void> _word() async {
+    freezeQuote(pr, widget.design);
+    widget.onSave();
+    setState(() {});
+    final co = widget.company;
+    final bytes = buildDocx(buildQuoteDoc(pr, co, widget.design),
+        company: co.name,
+        logo: co.logo.isEmpty ? null : base64Decode(co.logo));
+    final kind = widget.design ? 'thiết kế' : 'thi công';
+    await saveOrShare(context, bytes,
+        fileName('Báo giá $kind - ${pr.title}', 'docx'), docxMime);
+  }
+
+  // Sửa nội dung riêng cho báo giá này; "Lập lại báo giá" để về mặc định
+  Future<void> _editTerms() async {
+    const labels = {
+      'in': 'Nội dung công việc',
+      'out': 'Không bao gồm',
+      'pay': 'Đợt thanh toán',
+      'days': 'Hiệu lực (ngày)',
+    };
+    final old = termsOf(pr, widget.design);
+    final next = {for (final k in labels.keys) k: old[k] ?? ''};
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Sửa nội dung'),
+        content: SizedBox(
+          width: 600,
+          child: SingleChildScrollView(
+            child: Column(children: [
+              for (final e in labels.entries)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: TextFormField(
+                      initialValue: next[e.key],
+                      minLines: 1,
+                      maxLines: 8,
+                      decoration: InputDecoration(labelText: e.value),
+                      onChanged: (v) => next[e.key] = v),
+                ),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d), child: const Text('Huỷ')),
+          FilledButton(onPressed: () => Navigator.pop(d, true), child: const Text('Lưu')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted || next.entries.every((e) => e.value == (old[e.key] ?? ''))) {
+      return;
+    }
+    freezeQuote(pr, widget.design);
+    (widget.design ? pr.dsnap : pr.bsnap).addAll(next);
+    widget.onSave();
+    setState(() => version++);
+  }
+
   Future<void> _export() async {
     freezeQuote(pr, widget.design); // chốt số, ngày và điều khoản khi xuất
     widget.onSave();
@@ -135,6 +198,14 @@ class _PreviewState extends State<PreviewScreen> {
           IconButton(
               tooltip: 'Sửa', icon: const Icon(Icons.edit), onPressed: _edit),
           IconButton(
+              tooltip: 'Sửa nội dung báo giá',
+              icon: const Icon(Icons.article_outlined),
+              onPressed: _editTerms),
+          IconButton(
+              tooltip: 'Xuất Word',
+              icon: const Icon(Icons.description_outlined),
+              onPressed: _word),
+          IconButton(
               tooltip: 'Lưu / Chia sẻ',
               icon: const Icon(Icons.ios_share),
               onPressed: _export),
@@ -154,11 +225,12 @@ class _PreviewState extends State<PreviewScreen> {
             );
           }),
           Expanded(
-            child: PdfPreview(
+            child: ZoomView(builder: (w) => PdfPreview(
+                maxPageWidth: w,
                 key: ValueKey(version),
                 useActions: false,
                 build: (_) => buildPdf(pr, widget.company,
-                    design: widget.design, style: style)),
+                    design: widget.design, style: style))),
           ),
         ]),
       );

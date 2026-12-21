@@ -242,7 +242,11 @@ class ContractDoc {
   final String appendixTitle; // phụ lục in sau chữ ký (rỗng: không có)
   final List<String> appendixHeader;
   final List<List<String>> appendixRows;
+  final bool plain; // báo giá: đề mục không đánh số "ĐIỀU"
+  final List<List<String>> table; // TT, hạng mục, giá trị
   const ContractDoc({
+    this.plain = false,
+    this.table = const [],
     this.appendixTitle = '',
     this.appendixHeader = const [],
     this.appendixRows = const [],

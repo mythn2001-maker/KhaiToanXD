@@ -45,7 +45,7 @@ class _ConfigState extends State<ConfigScreen> {
     setState(() {});
     final sm = ScaffoldMessenger.of(context);
     sm.clearSnackBars();
-    sm.showSnackBar(SnackBar(
+    sm.showSnackBar(SnackBar( showCloseIcon: true, persist: false, duration: const Duration(seconds: 5),
       content: Text('Đã xoá "$k"'),
       action: SnackBarAction(
           label: 'Hoàn tác',
@@ -174,7 +174,7 @@ class _ConfigState extends State<ConfigScreen> {
     setState(() {});
     final sm = ScaffoldMessenger.of(context);
     sm.clearSnackBars();
-    sm.showSnackBar(SnackBar(
+    sm.showSnackBar(SnackBar( showCloseIcon: true, persist: false, duration: const Duration(seconds: 5),
       content: Text('Đã xoá bộ "$name"'),
       action: SnackBarAction(
           label: 'Hoàn tác',

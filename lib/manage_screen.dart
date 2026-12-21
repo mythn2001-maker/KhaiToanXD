@@ -1,3 +1,4 @@
+import 'layout.dart';
 import 'package:flutter/material.dart';
 import 'models.dart';
 import 'ui.dart';
@@ -135,7 +136,7 @@ class _ManageState extends State<ManageScreen> {
                 icon: const Icon(Icons.table_view),
                 onPressed: () => _open(ExcelPreview(project: pr))),
           ]),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
+      body: adaptiveList(context, const EdgeInsets.all(16), [
         panel([
         sectionTitle(context, 'Thông tin công trình'),
         field(cus, 'Tên khách hàng', onChanged: (_) => _changed()),
@@ -206,7 +207,7 @@ class _ManageState extends State<ManageScreen> {
             ),
           ]),
         ]),
-        panel([MoneySection(pr: pr, changed: _changed)]),
+        Side(panel([MoneySection(pr: pr, changed: _changed)])),
         panel([LogSection(pr: pr, changed: _changed)]),
         const SizedBox(height: 24),
       ]),
